@@ -1,0 +1,162 @@
+// Ported from imnodes (commit b2ec254): ImClickInteractionState,
+// ImNodesColElement, ImNodesStyleVarElement, ImNodesEditorContext and
+// ImNodesContext, imnodes_internal.h. imnodes is MIT-licensed, Copyright (c)
+// 2019 Johann Muszynski: see LICENSE-imnodes.md beside this file.
+
+using System.Numerics;
+using Hexa.NET.ImGui;
+
+namespace CSharpSynthRack.Nodes;
+
+/// <summary>Called for each minimap node the mouse is over (imnodes'
+/// <c>ImNodesMiniMapNodeHoveringCallback</c>).</summary>
+public delegate void MiniMapNodeHoveringCallback(int nodeId, object? userData);
+
+/// <summary>The link being made or detached (part of imnodes'
+/// <c>ImClickInteractionState</c>).</summary>
+internal struct LinkCreationState
+{
+    public int StartPinIdx;
+
+    /// <summary>The pin the link has snapped to, or -1 (imnodes'
+    /// <c>ImOptionalIndex</c>).</summary>
+    public int EndPinIdx;
+    public LinkCreationType Type;
+}
+
+/// <summary>imnodes' <c>ImClickInteractionState</c>: what the current press
+/// is doing.</summary>
+internal struct ClickInteractionState
+{
+    public ClickInteractionType Type;
+    public LinkCreationState LinkCreation;
+
+    /// <summary>The box selector, in grid space.</summary>
+    public Rect BoxSelectorRect;
+
+    public static ClickInteractionState Initial => new()
+    {
+        Type = ClickInteractionType.None,
+        LinkCreation = new LinkCreationState { EndPinIdx = -1 },
+    };
+}
+
+/// <summary>A colour pushed with <see cref="NodeEditor.PushColorStyle"/>: the
+/// value to restore.</summary>
+internal readonly record struct ColElement(uint Color, NodesCol Item);
+
+/// <summary>A style value pushed with <see cref="NodeEditor.PushStyleVar(NodesStyleVar, float)"/>:
+/// the value to restore (a float in <c>X</c>, or a vector).</summary>
+internal readonly record struct StyleVarElement(NodesStyleVar Item, Vector2 Value);
+
+/// <summary>
+/// One canvas's nodes, pins, links, selection, panning and minimap (imnodes'
+/// <c>ImNodesEditorContext</c>). Make one per canvas with
+/// <see cref="NodeEditor.EditorContextCreate"/>; a context also has a default
+/// one.
+/// </summary>
+public sealed class EditorContext
+{
+    internal readonly ObjectPool<NodeData> Nodes = new();
+    internal readonly ObjectPool<PinData> Pins = new();
+    internal readonly ObjectPool<LinkData> Links = new();
+
+    /// <summary>Node slots from bottom to top.</summary>
+    internal readonly List<int> NodeDepthOrder = [];
+
+    // ui related fields
+    internal Vector2 Panning;
+    internal Vector2 AutoPanningDelta;
+
+    /// <summary>The smallest and largest extents of all content, in grid
+    /// space. Valid after the last <c>EndNode</c> of a frame.</summary>
+    internal Rect GridContentBounds;
+
+    internal readonly List<int> SelectedNodeIndices = [];
+    internal readonly List<int> SelectedLinkIndices = [];
+
+    /// <summary>The selected nodes' origins relative to the dragged node's,
+    /// for snapping dragged nodes.</summary>
+    internal readonly List<Vector2> SelectedNodeOffsets = [];
+
+    /// <summary>The dragged node's origin relative to the mouse.</summary>
+    internal Vector2 PrimaryNodeOffset;
+
+    internal ClickInteractionState ClickInteraction = ClickInteractionState.Initial;
+
+    // Mini-map state set by MiniMap()
+    internal bool MiniMapEnabled;
+    internal MiniMapLocation MiniMapLocation;
+    internal float MiniMapSizeFraction;
+    internal MiniMapNodeHoveringCallback? MiniMapNodeHoveringCallback;
+    internal object? MiniMapNodeHoveringCallbackUserData;
+
+    // Mini-map state set during EndNodeEditor()
+    internal Rect MiniMapRectScreenSpace;
+    internal Rect MiniMapContentScreenSpace;
+    internal float MiniMapScaling;
+}
+
+/// <summary>
+/// The editor's global state (imnodes' <c>ImNodesContext</c>): the current
+/// editor context, the style and IO, the push stacks, and what is hovered and
+/// happening this frame. Make one with <see cref="NodeEditor.CreateContext"/>.
+/// </summary>
+public sealed class NodesContext
+{
+    internal EditorContext DefaultEditorCtx = null!;
+    internal EditorContext? EditorCtx;
+
+    // Canvas draw list and helper state
+    internal ImDrawListPtr CanvasDrawList;
+    internal readonly Dictionary<int, int> NodeIdxToSubmissionIdx = [];
+    internal readonly List<int> NodeIdxSubmissionOrder = [];
+    internal readonly List<int> NodeIndicesOverlappingWithMouse = [];
+    internal readonly List<int> OccludedPinIndices = [];
+
+    // Canvas extents
+    internal Vector2 CanvasOriginScreenSpace;
+    internal Rect CanvasRectScreenSpace;
+
+    // Debug helpers
+    internal Scope CurrentScope;
+
+    // Configuration state
+    internal readonly NodesIO Io = new();
+    internal readonly NodesStyle Style = new();
+    internal readonly List<ColElement> ColorModifierStack = [];
+    internal readonly List<StyleVarElement> StyleModifierStack = [];
+
+    internal AttributeFlags CurrentAttributeFlags;
+    internal readonly List<AttributeFlags> AttributeFlagStack = [];
+
+    // UI element state
+    internal int CurrentNodeIdx;
+    internal int CurrentPinIdx;
+    internal int CurrentAttributeId;
+
+    // -1 for none (imnodes' ImOptionalIndex)
+    internal int HoveredNodeIdx = -1;
+    internal int HoveredLinkIdx = -1;
+    internal int HoveredPinIdx = -1;
+
+    internal int DeletedLinkIdx = -1;
+    internal int SnapLinkIdx = -1;
+
+    // Event helper state
+    internal UIState UIState;
+
+    internal int ActiveAttributeId;
+    internal bool ActiveAttribute;
+
+    // ImGui::IO cache
+    internal Vector2 MousePos;
+
+    internal bool LeftMouseClicked;
+    internal bool LeftMouseReleased;
+    internal bool AltMouseClicked;
+    internal bool LeftMouseDragging;
+    internal bool AltMouseDragging;
+    internal float AltMouseScrollDelta;
+    internal bool MultipleSelectModifier;
+}

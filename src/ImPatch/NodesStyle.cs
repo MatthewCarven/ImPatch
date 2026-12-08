@@ -1,0 +1,264 @@
+// Ported from imnodes (commit b2ec254): ImNodesStyle, ImNodesIO, the
+// StyleColors* presets and the style variable table, imnodes.h and
+// imnodes.cpp. imnodes is MIT-licensed, Copyright (c) 2019 Johann Muszynski:
+// see LICENSE-imnodes.md beside this file.
+
+using System.Numerics;
+using Hexa.NET.ImGui;
+
+namespace CSharpSynthRack.Nodes;
+
+/// <summary>
+/// The look of the editor (imnodes' <c>ImNodesStyle</c>), with imnodes'
+/// defaults. A new instance has every colour zero; a context's style starts
+/// with <see cref="NodeEditor.StyleColorsDark"/>'s colours, as in imnodes.
+/// Change values mid-frame with <see cref="NodeEditor.PushStyleVar(NodesStyleVar, float)"/>
+/// and <see cref="NodeEditor.PushColorStyle"/>.
+/// </summary>
+public sealed class NodesStyle
+{
+    public float GridSpacing = 24f;
+
+    public float NodeCornerRounding = 4f;
+    public Vector2 NodePadding = new(8f, 8f);
+    public float NodeBorderThickness = 1f;
+
+    public float LinkThickness = 3f;
+    public float LinkLineSegmentsPerLength = 0.1f;
+    public float LinkHoverDistance = 10f;
+
+    /// <summary>The radius of <see cref="PinShape.Circle"/> and <see cref="PinShape.CircleFilled"/>.</summary>
+    public float PinCircleRadius = 4f;
+
+    /// <summary>The side of <see cref="PinShape.Quad"/> and <see cref="PinShape.QuadFilled"/>.</summary>
+    public float PinQuadSideLength = 7f;
+
+    /// <summary>The side of the equilateral <see cref="PinShape.Triangle"/> and <see cref="PinShape.TriangleFilled"/>.</summary>
+    public float PinTriangleSideLength = 9.5f;
+
+    /// <summary>The line thickness of the pin shapes that aren't filled.</summary>
+    public float PinLineThickness = 1f;
+
+    /// <summary>How near the mouse has to be to a pin's centre to hover it.</summary>
+    public float PinHoverRadius = 10f;
+
+    /// <summary>How far pins sit outside the node's edge.</summary>
+    public float PinOffset;
+
+    /// <summary>The padding between the minimap's edge and its content.</summary>
+    public Vector2 MiniMapPadding = new(8f, 8f);
+
+    /// <summary>The minimap's distance from the canvas edge.</summary>
+    public Vector2 MiniMapOffset = new(4f, 4f);
+
+    public NodesStyleFlags Flags = NodesStyleFlags.NodeOutline | NodesStyleFlags.GridLines;
+
+    /// <summary>The colours, indexed by <see cref="NodesCol"/>, packed as
+    /// ImGui packs them (<c>IM_COL32</c>: red in the low byte).</summary>
+    public readonly uint[] Colors = new uint[(int)NodesCol.Count];
+
+    /// <summary>A float style value by name, for the style stack (imnodes'
+    /// <c>GStyleVarInfo</c> table, which works by field offsets).</summary>
+    internal ref float FloatVar(NodesStyleVar item, out bool found)
+    {
+        found = true;
+        switch (item)
+        {
+            case NodesStyleVar.GridSpacing: return ref GridSpacing;
+            case NodesStyleVar.NodeCornerRounding: return ref NodeCornerRounding;
+            case NodesStyleVar.NodeBorderThickness: return ref NodeBorderThickness;
+            case NodesStyleVar.LinkThickness: return ref LinkThickness;
+            case NodesStyleVar.LinkLineSegmentsPerLength: return ref LinkLineSegmentsPerLength;
+            case NodesStyleVar.LinkHoverDistance: return ref LinkHoverDistance;
+            case NodesStyleVar.PinCircleRadius: return ref PinCircleRadius;
+            case NodesStyleVar.PinQuadSideLength: return ref PinQuadSideLength;
+            case NodesStyleVar.PinTriangleSideLength: return ref PinTriangleSideLength;
+            case NodesStyleVar.PinLineThickness: return ref PinLineThickness;
+            case NodesStyleVar.PinHoverRadius: return ref PinHoverRadius;
+            case NodesStyleVar.PinOffset: return ref PinOffset;
+            default:
+                found = false;
+                return ref GridSpacing;
+        }
+    }
+
+    /// <summary>A vector style value by name, for the style stack.</summary>
+    internal ref Vector2 VectorVar(NodesStyleVar item, out bool found)
+    {
+        found = true;
+        switch (item)
+        {
+            case NodesStyleVar.NodePadding: return ref NodePadding;
+            case NodesStyleVar.MiniMapPadding: return ref MiniMapPadding;
+            case NodesStyleVar.MiniMapOffset: return ref MiniMapOffset;
+            default:
+                found = false;
+                return ref NodePadding;
+        }
+    }
+
+    /// <summary>ImGui's <c>IM_COL32</c>.</summary>
+    internal static uint Col32(byte r, byte g, byte b, byte a) =>
+        ((uint)a << 24) | ((uint)b << 16) | ((uint)g << 8) | r;
+
+    /// <summary>imnodes' <c>StyleColorsDark</c>, the default.</summary>
+    internal void SetColorsDark()
+    {
+        uint[] c = Colors;
+        c[(int)NodesCol.NodeBackground] = Col32(50, 50, 50, 255);
+        c[(int)NodesCol.NodeBackgroundHovered] = Col32(75, 75, 75, 255);
+        c[(int)NodesCol.NodeBackgroundSelected] = Col32(75, 75, 75, 255);
+        c[(int)NodesCol.NodeOutline] = Col32(100, 100, 100, 255);
+        // title bar colors match ImGui's titlebg colors
+        c[(int)NodesCol.TitleBar] = Col32(41, 74, 122, 255);
+        c[(int)NodesCol.TitleBarHovered] = Col32(66, 150, 250, 255);
+        c[(int)NodesCol.TitleBarSelected] = Col32(66, 150, 250, 255);
+        // link colors match ImGui's slider grab colors
+        c[(int)NodesCol.Link] = Col32(61, 133, 224, 200);
+        c[(int)NodesCol.LinkHovered] = Col32(66, 150, 250, 255);
+        c[(int)NodesCol.LinkSelected] = Col32(66, 150, 250, 255);
+        // pin colors match ImGui's button colors
+        c[(int)NodesCol.Pin] = Col32(53, 150, 250, 180);
+        c[(int)NodesCol.PinHovered] = Col32(53, 150, 250, 255);
+
+        c[(int)NodesCol.BoxSelector] = Col32(61, 133, 224, 30);
+        c[(int)NodesCol.BoxSelectorOutline] = Col32(61, 133, 224, 150);
+
+        c[(int)NodesCol.GridBackground] = Col32(40, 40, 50, 200);
+        c[(int)NodesCol.GridLine] = Col32(200, 200, 200, 40);
+        c[(int)NodesCol.GridLinePrimary] = Col32(240, 240, 240, 60);
+
+        // minimap colors
+        c[(int)NodesCol.MiniMapBackground] = Col32(25, 25, 25, 150);
+        c[(int)NodesCol.MiniMapBackgroundHovered] = Col32(25, 25, 25, 200);
+        c[(int)NodesCol.MiniMapOutline] = Col32(150, 150, 150, 100);
+        c[(int)NodesCol.MiniMapOutlineHovered] = Col32(150, 150, 150, 200);
+        c[(int)NodesCol.MiniMapNodeBackground] = Col32(200, 200, 200, 100);
+        c[(int)NodesCol.MiniMapNodeBackgroundHovered] = Col32(200, 200, 200, 255);
+        c[(int)NodesCol.MiniMapNodeBackgroundSelected] = c[(int)NodesCol.MiniMapNodeBackgroundHovered];
+        c[(int)NodesCol.MiniMapNodeOutline] = Col32(200, 200, 200, 100);
+        c[(int)NodesCol.MiniMapLink] = c[(int)NodesCol.Link];
+        c[(int)NodesCol.MiniMapLinkSelected] = c[(int)NodesCol.LinkSelected];
+        c[(int)NodesCol.MiniMapCanvas] = Col32(200, 200, 200, 25);
+        c[(int)NodesCol.MiniMapCanvasOutline] = Col32(200, 200, 200, 200);
+    }
+
+    /// <summary>imnodes' <c>StyleColorsClassic</c>. As in imnodes, it leaves
+    /// <see cref="NodesCol.MiniMapNodeBackgroundHovered"/> as it was.</summary>
+    internal void SetColorsClassic()
+    {
+        uint[] c = Colors;
+        c[(int)NodesCol.NodeBackground] = Col32(50, 50, 50, 255);
+        c[(int)NodesCol.NodeBackgroundHovered] = Col32(75, 75, 75, 255);
+        c[(int)NodesCol.NodeBackgroundSelected] = Col32(75, 75, 75, 255);
+        c[(int)NodesCol.NodeOutline] = Col32(100, 100, 100, 255);
+        c[(int)NodesCol.TitleBar] = Col32(69, 69, 138, 255);
+        c[(int)NodesCol.TitleBarHovered] = Col32(82, 82, 161, 255);
+        c[(int)NodesCol.TitleBarSelected] = Col32(82, 82, 161, 255);
+        c[(int)NodesCol.Link] = Col32(255, 255, 255, 100);
+        c[(int)NodesCol.LinkHovered] = Col32(105, 99, 204, 153);
+        c[(int)NodesCol.LinkSelected] = Col32(105, 99, 204, 153);
+        c[(int)NodesCol.Pin] = Col32(89, 102, 156, 170);
+        c[(int)NodesCol.PinHovered] = Col32(102, 122, 179, 200);
+        c[(int)NodesCol.BoxSelector] = Col32(82, 82, 161, 100);
+        c[(int)NodesCol.BoxSelectorOutline] = Col32(82, 82, 161, 255);
+        c[(int)NodesCol.GridBackground] = Col32(40, 40, 50, 200);
+        c[(int)NodesCol.GridLine] = Col32(200, 200, 200, 40);
+        c[(int)NodesCol.GridLinePrimary] = Col32(240, 240, 240, 60);
+
+        // minimap colors
+        c[(int)NodesCol.MiniMapBackground] = Col32(25, 25, 25, 100);
+        c[(int)NodesCol.MiniMapBackgroundHovered] = Col32(25, 25, 25, 200);
+        c[(int)NodesCol.MiniMapOutline] = Col32(150, 150, 150, 100);
+        c[(int)NodesCol.MiniMapOutlineHovered] = Col32(150, 150, 150, 200);
+        c[(int)NodesCol.MiniMapNodeBackground] = Col32(200, 200, 200, 100);
+        c[(int)NodesCol.MiniMapNodeBackgroundSelected] = c[(int)NodesCol.MiniMapNodeBackgroundHovered];
+        c[(int)NodesCol.MiniMapNodeBackgroundSelected] = Col32(200, 200, 240, 255);
+        c[(int)NodesCol.MiniMapNodeOutline] = Col32(200, 200, 200, 100);
+        c[(int)NodesCol.MiniMapLink] = c[(int)NodesCol.Link];
+        c[(int)NodesCol.MiniMapLinkSelected] = c[(int)NodesCol.LinkSelected];
+        c[(int)NodesCol.MiniMapCanvas] = Col32(200, 200, 200, 25);
+        c[(int)NodesCol.MiniMapCanvasOutline] = Col32(200, 200, 200, 200);
+    }
+
+    /// <summary>imnodes' <c>StyleColorsLight</c>. As in imnodes, it leaves
+    /// <see cref="NodesCol.MiniMapNodeBackgroundHovered"/> as it was.</summary>
+    internal void SetColorsLight()
+    {
+        uint[] c = Colors;
+        c[(int)NodesCol.NodeBackground] = Col32(240, 240, 240, 255);
+        c[(int)NodesCol.NodeBackgroundHovered] = Col32(240, 240, 240, 255);
+        c[(int)NodesCol.NodeBackgroundSelected] = Col32(240, 240, 240, 255);
+        c[(int)NodesCol.NodeOutline] = Col32(100, 100, 100, 255);
+        c[(int)NodesCol.TitleBar] = Col32(248, 248, 248, 255);
+        c[(int)NodesCol.TitleBarHovered] = Col32(209, 209, 209, 255);
+        c[(int)NodesCol.TitleBarSelected] = Col32(209, 209, 209, 255);
+        // original imgui values: 66, 150, 250
+        c[(int)NodesCol.Link] = Col32(66, 150, 250, 100);
+        // original imgui values: 117, 138, 204
+        c[(int)NodesCol.LinkHovered] = Col32(66, 150, 250, 242);
+        c[(int)NodesCol.LinkSelected] = Col32(66, 150, 250, 242);
+        // original imgui values: 66, 150, 250
+        c[(int)NodesCol.Pin] = Col32(66, 150, 250, 160);
+        c[(int)NodesCol.PinHovered] = Col32(66, 150, 250, 255);
+        c[(int)NodesCol.BoxSelector] = Col32(90, 170, 250, 30);
+        c[(int)NodesCol.BoxSelectorOutline] = Col32(90, 170, 250, 150);
+        c[(int)NodesCol.GridBackground] = Col32(225, 225, 225, 255);
+        c[(int)NodesCol.GridLine] = Col32(180, 180, 180, 100);
+        c[(int)NodesCol.GridLinePrimary] = Col32(120, 120, 120, 100);
+
+        // minimap colors
+        c[(int)NodesCol.MiniMapBackground] = Col32(25, 25, 25, 100);
+        c[(int)NodesCol.MiniMapBackgroundHovered] = Col32(25, 25, 25, 200);
+        c[(int)NodesCol.MiniMapOutline] = Col32(150, 150, 150, 100);
+        c[(int)NodesCol.MiniMapOutlineHovered] = Col32(150, 150, 150, 200);
+        c[(int)NodesCol.MiniMapNodeBackground] = Col32(200, 200, 200, 100);
+        c[(int)NodesCol.MiniMapNodeBackgroundSelected] = c[(int)NodesCol.MiniMapNodeBackgroundHovered];
+        c[(int)NodesCol.MiniMapNodeBackgroundSelected] = Col32(200, 200, 240, 255);
+        c[(int)NodesCol.MiniMapNodeOutline] = Col32(200, 200, 200, 100);
+        c[(int)NodesCol.MiniMapLink] = c[(int)NodesCol.Link];
+        c[(int)NodesCol.MiniMapLinkSelected] = c[(int)NodesCol.LinkSelected];
+        c[(int)NodesCol.MiniMapCanvas] = Col32(200, 200, 200, 25);
+        c[(int)NodesCol.MiniMapCanvasOutline] = Col32(200, 200, 200, 200);
+    }
+}
+
+/// <summary>
+/// How the editor reads the mouse and keyboard (imnodes' <c>ImNodesIO</c>).
+/// The three modifiers are read from ImGui's IO each frame; see
+/// <see cref="ModifierKey"/>.
+/// </summary>
+public sealed class NodesIO
+{
+    /// <summary>With this modifier held, a left drag pans the canvas, as the
+    /// <see cref="AltMouseButton"/> does. Off by default.</summary>
+    public ModifierKey EmulateThreeButtonMouse;
+
+    /// <summary>With this modifier held, a left press on a link detaches it at
+    /// its nearer end. The caller deletes the link, on
+    /// <see cref="NodeEditor.IsLinkDestroyed"/>. Off by default.</summary>
+    public ModifierKey LinkDetachWithModifierClick;
+
+    /// <summary>With this modifier held, a left press on a node adds it to the
+    /// selection or takes it out. <see cref="ModifierKey.None"/> means Ctrl,
+    /// as in imnodes.</summary>
+    public ModifierKey MultipleSelectModifier;
+
+    /// <summary>The mouse button that pans the canvas.</summary>
+    public ImGuiMouseButton AltMouseButton = ImGuiMouseButton.Middle;
+
+    /// <summary>How fast the canvas pans, in pixels per second, while an
+    /// element is dragged with the mouse outside the canvas.</summary>
+    public float AutoPanningSpeed = 1000f;
+
+    /// <summary>Whether a modifier is held, as imnodes reads its
+    /// <c>bool*</c>: <see cref="ModifierKey.None"/> is never held.</summary>
+    internal static bool IsHeld(ModifierKey key, ImGuiIOPtr io) => key switch
+    {
+        ModifierKey.Ctrl => io.KeyCtrl,
+        ModifierKey.Shift => io.KeyShift,
+        ModifierKey.Alt => io.KeyAlt,
+        ModifierKey.Super => io.KeySuper,
+        _ => false,
+    };
+}
