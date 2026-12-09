@@ -1,24 +1,25 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Text;
 using CSharpSynthRack.Nodes;
 using CSharpSynthRack.Tests.App;
 using Hexa.NET.ImGui;
-using Hexa.NET.ImNodes;
 
 namespace CSharpSynthRack.Tests.Nodes;
 
 /// <summary>
-/// The port against imnodes itself (plan steps N1.2 and N1.3): the same scene
-/// of nodes, title bars, attributes, pins, links and a minimap, driven by the
-/// same mouse, through native imnodes (Hexa.NET.ImNodes, cimnodes.dll) and
-/// through the port, each in its own headless ImGui context. Each side keeps
-/// its links as an app does, adding the links its library reports made
-/// (one link per input, as the editor's cable rules allow, so it refuses a
-/// second) and removing the ones it reports destroyed. Every frame, every draw list ImGui
-/// renders (vertices, indices, commands) and what each library reports
-/// (hover, positions, panning, selection, the link events, the minimap's
-/// hover callback) must be the same, bit for bit. The mouse hovers nodes and
+/// The port against what imnodes itself did (plan steps N1.2 to N1.5): a
+/// scene of nodes, title bars, attributes, pins, links and a minimap, driven
+/// by a scripted mouse through the port in a headless ImGui context, frame by
+/// frame against a recording of native imnodes (Hexa.NET.ImNodes,
+/// cimnodes.dll) running the same script. The test keeps its links as an app
+/// does, adding the links the library reports made (one link per input, as
+/// the editor's cable rules allow, so it refuses a second) and removing the
+/// ones it reports destroyed. Every frame, every draw list ImGui renders
+/// (vertices, indices, commands, by a fingerprint) and what the library
+/// reports (hover, positions, panning, selection, the link events, the
+/// minimap's hover callback) must match the recording, bit for bit. The mouse hovers nodes and
 /// pins (one pin covered by another node), drags a node behind another to
 /// the front, pans, box-selects nodes and links, Ctrl-adds to the selection
 /// and drags two nodes, drags a node out of the canvas so it auto-pans,
@@ -42,12 +43,29 @@ namespace CSharpSynthRack.Tests.Nodes;
 /// minimap was starts a box. Each frame also compares IsAttributeActive for
 /// every attribute.
 /// </summary>
+/// <remarks>
+/// <para>Until step N1.5 this test ran native imnodes beside the port, in a
+/// second ImGui context, and compared the two directly. The recordings in
+/// <c>Reference/nodeoracle/</c> (one file per <see cref="Variant"/>) were made
+/// from native imnodes then, when the port matched every line of all three,
+/// and imnodes was removed after (Matthew, 2026-12-09: "Record, then
+/// drop"). A line is a frame: its number and phase, a fingerprint of each draw
+/// list (<see cref="Fingerprint"/>), and the state as text.</para>
+/// <para>To change the port on purpose (a feature that draws links
+/// differently, say, or a new depth order), set
+/// <c>CSHARPSYNTHRACK_RERECORD_ORACLE=1</c> and run this test: it writes the
+/// port's own recordings over the ones in the source tree, then fails, so a
+/// rerecording never passes unseen. Review the diff (the events and state
+/// should mostly stay put), commit it, and run again without the variable.
+/// From then on the recording is the port's, not imnodes': git history keeps
+/// imnodes' own.</para>
+/// </remarks>
 [Collection(ImGuiContextCollection.Name)]
-public unsafe class NodeEditorOracleTests
+public class NodeEditorOracleTests
 {
-    // One heap for both native libraries, as the editor's GuiWindow sets it.
-    private static readonly ImGuiMemAllocFunc s_alloc = (size, _) => NativeMemory.Alloc(size);
-    private static readonly ImGuiMemFreeFunc s_free = (ptr, _) => NativeMemory.Free(ptr);
+    /// <summary>Set to 1 to write the port's recordings over the source
+    /// tree's (see the remarks).</summary>
+    private const string RerecordVariable = "CSHARPSYNTHRACK_RERECORD_ORACLE";
 
     private static readonly Vector2 Display = new(800, 600);
     private static readonly Vector2 HostPos = new(20, 20);
@@ -169,7 +187,9 @@ public unsafe class NodeEditorOracleTests
     /// nodes clear of its minimap in the top left corner.</summary>
     private static readonly Vector2 StyledPan = new(150, 100);
 
-    /// <summary>One library and its own ImGui context.</summary>
+    /// <summary>The scene over one library and its own ImGui context. Until
+    /// step N1.5 there were two sides, native imnodes and the port; only the
+    /// port's is left (<see cref="PortSide"/>).</summary>
     private abstract class Side : IDisposable
     {
         public ImGuiContextPtr Gui;
@@ -399,171 +419,6 @@ public unsafe class NodeEditorOracleTests
             if (LinkCreated(out int start, out int end) && !Fed(end)) AddCable(start, end);
             ImGui.End();
             ImGui.Render();
-        }
-    }
-
-    private sealed class NativeSide : Side
-    {
-        private readonly ImNodesContextPtr _nodes;
-        private readonly ImNodesEditorContextPtr _editor;
-        private readonly ImNodesMiniMapNodeHoveringCallback _hover;
-
-        public NativeSide(Variant variant)
-        {
-            Variant = variant;
-            _hover = (id, _) => MiniMapHovers |= 1 << id;
-            ResetCables();
-            ImGui.SetAllocatorFunctions(s_alloc, s_free);
-            ImNodes.SetAllocatorFunctions(s_alloc, s_free, null);
-            Gui = HeadlessImGui.Create(Display);
-            ImNodes.SetImGuiContext(Gui);
-            _nodes = ImNodes.CreateContext();
-            ImNodes.SetCurrentContext(_nodes);
-            _editor = ImNodes.EditorContextCreate();
-            ImNodes.EditorContextSet(_editor);
-            ImNodes.GetIO().LinkDetachWithModifierClick.Modifier = (bool*)&ImGui.GetIO().Handle->KeyCtrl;
-            if (variant == Variant.Snapping)
-            {
-                var style = ImNodes.GetStyle();
-                style.Flags = ImNodesStyleFlags.GridLines | ImNodesStyleFlags.GridLinesPrimary | ImNodesStyleFlags.GridSnapping;
-                style.PinOffset = 3f;
-                style.LinkThickness = 2.5f;
-                style.LinkLineSegmentsPerLength = 0.05f;
-                style.LinkHoverDistance = 8f;
-                style.MiniMapPadding = new Vector2(6f, 5f);
-                style.MiniMapOffset = new Vector2(10f, 6f);
-                ImNodes.GetIO().EmulateThreeButtonMouse.Modifier = (bool*)&ImGui.GetIO().Handle->KeyAlt;
-            }
-            else if (variant == Variant.Styled)
-            {
-                var style = ImNodes.GetStyle();
-                ImNodes.StyleColorsClassic(style);
-                style.Flags = ImNodesStyleFlags.NodeOutline | ImNodesStyleFlags.GridLines | ImNodesStyleFlags.GridLinesPrimary;
-                foreach (var (item, colour) in StyledColours) style.Colors[(int)item] = colour;
-                foreach (var (v, value) in StyledFloats) ImNodes.PushStyleVar((ImNodesStyleVar)(int)v, value);
-                foreach (var (v, value) in StyledVectors) ImNodes.PushStyleVar((ImNodesStyleVar)(int)v, value);
-                var io = ImNodes.GetIO();
-                io.MultipleSelectModifier.Modifier = (bool*)&ImGui.GetIO().Handle->KeyShift;
-                io.LinkDetachWithModifierClick.Modifier = (bool*)&ImGui.GetIO().Handle->KeyShift;
-                io.AltMouseButton = (int)ImGuiMouseButton.Right;
-                io.AutoPanningSpeed = 700f;
-                ImNodes.EditorContextResetPanning(StyledPan);
-            }
-        }
-
-        public override void MakeCurrent()
-        {
-            ImGui.SetCurrentContext(Gui);
-            ImNodes.SetImGuiContext(Gui);
-            ImNodes.SetCurrentContext(_nodes);
-            ImNodes.EditorContextSet(_editor);
-        }
-
-        public override void BeginNodeEditor() => ImNodes.BeginNodeEditor();
-
-        public override void EndNodeEditor() => ImNodes.EndNodeEditor();
-
-        public override void SetNodeGridSpacePos(int id, Vector2 pos) => ImNodes.SetNodeGridSpacePos(id, pos);
-
-        public override void PushColorStyle(NodesCol item, uint colour) => ImNodes.PushColorStyle((ImNodesCol)(int)item, colour);
-
-        public override void PopColorStyle() => ImNodes.PopColorStyle();
-
-        public override void BeginNode(int id) => ImNodes.BeginNode(id);
-
-        public override void EndNode() => ImNodes.EndNode();
-
-        public override void BeginNodeTitleBar() => ImNodes.BeginNodeTitleBar();
-
-        public override void EndNodeTitleBar() => ImNodes.EndNodeTitleBar();
-
-        public override void BeginInputAttribute(int id, PinShape shape) => ImNodes.BeginInputAttribute(id, (ImNodesPinShape)(int)shape);
-
-        public override void EndInputAttribute() => ImNodes.EndInputAttribute();
-
-        public override void BeginOutputAttribute(int id, PinShape shape) => ImNodes.BeginOutputAttribute(id, (ImNodesPinShape)(int)shape);
-
-        public override void EndOutputAttribute() => ImNodes.EndOutputAttribute();
-
-        public override void BeginStaticAttribute(int id) => ImNodes.BeginStaticAttribute(id);
-
-        public override void EndStaticAttribute() => ImNodes.EndStaticAttribute();
-
-        public override void PushAttributeFlag(AttributeFlags flag) => ImNodes.PushAttributeFlag((ImNodesAttributeFlags)(int)flag);
-
-        public override void PopAttributeFlag() => ImNodes.PopAttributeFlag();
-
-        public override void Link(int id, int start, int end) => ImNodes.Link(id, start, end);
-
-        public override void MiniMap(float fraction, MiniMapLocation location) =>
-            ImNodes.MiniMap(fraction, (ImNodesMiniMapLocation)(int)location, _hover);
-
-        public override void ResetPanning(Vector2 pan) => ImNodes.EditorContextResetPanning(pan);
-
-        public override bool AttributeActive() => ImNodes.IsAttributeActive();
-
-        public override bool LinkCreated(out int start, out int end)
-        {
-            start = end = 0;
-            return ImNodes.IsLinkCreated(ref start, ref end);
-        }
-
-        public override bool LinkDestroyed(out int id)
-        {
-            id = 0;
-            return ImNodes.IsLinkDestroyed(ref id);
-        }
-
-        public override string State()
-        {
-            var s = new StringBuilder();
-            int node = 0, pin = 0, attr = 0;
-            s.Append("node ").Append(ImNodes.IsNodeHovered(ref node) ? node : -1);
-            s.Append(", pin ").Append(ImNodes.IsPinHovered(ref pin) ? pin : -1);
-            s.Append(", active ").Append(ImNodes.IsAnyAttributeActive(ref attr) ? attr : -1);
-            Vector2 pan = ImNodes.EditorContextGetPanning();
-            s.Append(", pan ").Append(Bits(pan));
-            int n = ImNodes.NumSelectedNodes();
-            var selected = new int[n];
-            if (n > 0)
-            {
-                fixed (int* p = selected) ImNodes.GetSelectedNodes(p);
-            }
-            s.Append(", selected [").Append(string.Join(' ', selected)).Append(']');
-            foreach (var sceneNode in Scene)
-            {
-                if (Shown[sceneNode.Id])
-                    s.Append(", #").Append(sceneNode.Id).Append(' ').Append(Bits(ImNodes.GetNodeGridSpacePos(sceneNode.Id)));
-            }
-            int link = 0, started = 0, dropped = 0, droppedOwn = 0, sn = 0, sa = 0, en = 0, ea = 0, destroyed = 0;
-            bool snap = false;
-            bool isHovered = ImNodes.IsLinkHovered(ref link);
-            int nl = ImNodes.NumSelectedLinks();
-            var links = new int[nl];
-            if (nl > 0)
-            {
-                fixed (int* p = links) ImNodes.GetSelectedLinks(p);
-            }
-            bool isStarted = ImNodes.IsLinkStarted(ref started);
-            bool isDropped = ImNodes.IsLinkDropped(ref dropped, true);
-            bool isDroppedOwn = ImNodes.IsLinkDropped(ref droppedOwn, false);
-            bool isCreated = ImNodes.IsLinkCreated(ref sn, ref sa, ref en, ref ea, ref snap);
-            bool isDestroyed = ImNodes.IsLinkDestroyed(ref destroyed);
-            AppendLinks(s, isHovered ? link : -1, links, isStarted ? started : -1, isDropped ? dropped : -1,
-                isDroppedOwn ? droppedOwn : -1, isCreated ? $"{sn}.{sa}>{en}.{ea}{(snap ? " snap" : "")}" : "-",
-                isDestroyed ? destroyed : -1);
-            return s.ToString();
-        }
-
-        public override void Dispose()
-        {
-            MakeCurrent();
-            ImNodes.EditorContextSet(null);
-            ImNodes.EditorContextFree(_editor);
-            ImNodes.DestroyContext(_nodes);
-            ImNodes.SetCurrentContext(null);
-            ImNodes.SetImGuiContext(null);
-            ImGui.DestroyContext(Gui);
         }
     }
 
@@ -1012,25 +867,35 @@ public unsafe class NodeEditorOracleTests
         return lists;
     }
 
-    /// <summary>The first line where two renders differ, with its
-    /// neighbours, or null.</summary>
-    private static string? FirstDifference(List<string> native, List<string> port)
+    private static string Trim(string s) => s.Length > 400 ? s[..400] + "..." : s;
+
+    /// <summary>One frame of a recording: the frame and its phase, then a
+    /// fingerprint of each draw list, then the state the side reports (with
+    /// <see cref="Kept"/>), as text.</summary>
+    private static string RecordLine(int frame, int phase, List<string> draw, string state)
     {
-        if (native.Count != port.Count) return $"{native.Count} draw lists natively, {port.Count} in the port";
-        for (int l = 0; l < native.Count; l++)
-        {
-            if (native[l] == port[l]) continue;
-            string[] a = native[l].Split('\n'), b = port[l].Split('\n');
-            for (int i = 0; i < Math.Max(a.Length, b.Length); i++)
-            {
-                string x = i < a.Length ? a[i] : "(none)", y = i < b.Length ? b[i] : "(none)";
-                if (x != y) return $"draw list {l}, line {i}:\n  imnodes: {Trim(x)}\n  port:    {Trim(y)}";
-            }
-        }
-        return null;
+        var s = new StringBuilder();
+        s.Append(frame).Append(' ').Append(phase).Append(" |");
+        foreach (string list in draw) s.Append(' ').Append(Fingerprint(list));
+        return s.Append(" | ").Append(state).ToString();
     }
 
-    private static string Trim(string s) => s.Length > 400 ? s[..400] + "..." : s;
+    /// <summary>A draw list as <see cref="DrawData"/> writes it, in short: its
+    /// counts of commands, vertices and indices, and the first 64 bits of a
+    /// SHA-256 over the whole text, so a change in any bit of any of them
+    /// shows.</summary>
+    private static string Fingerprint(string list)
+    {
+        int cmds = 0, vtx = 0, idx = 0;
+        foreach (string line in list.Split('\n'))
+        {
+            if (line.StartsWith("cmd ", StringComparison.Ordinal)) cmds++;
+            else if (line.StartsWith("vtx ", StringComparison.Ordinal)) vtx++;
+            else if (line.StartsWith("idx", StringComparison.Ordinal)) idx = line.Split(' ').Length - 1;
+        }
+        string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(list)), 0, 8).ToLowerInvariant();
+        return $"{cmds}c/{vtx}v/{idx}i:{hash}";
+    }
 
     /// <summary>A point inside <paramref name="inside"/>, clear of the other
     /// rectangles and of every pin's hover circle (scanned from the top
@@ -1310,29 +1175,33 @@ public unsafe class NodeEditorOracleTests
     [InlineData(Variant.Styled)]
     public void ThePortDrawsAndBehavesAsImnodes(Variant variant)
     {
-        using var native = new NativeSide(variant);
+        bool rerecord = Environment.GetEnvironmentVariable(RerecordVariable) == "1";
+        string file = RecordingName(variant);
+        string[] recorded = rerecord ? [] : ReadRecording(file);
         using var port = new PortSide(variant);
         int frame = 0;
         var seen = new List<string>();
+        var lines = new List<string>();
         foreach (var (phase, frames, input) in Script(variant))
         {
             var step = input(port);
             for (int i = 0; i < frames; i++, frame++)
             {
-                native.Frame(step, phase);
-                var nativeDraw = DrawData();
-                string nativeState = native.State() + Kept(native);
                 port.Frame(step, phase);
-                var portDraw = DrawData();
-                string portState = port.State() + Kept(port);
-
-                string? diff = FirstDifference(nativeDraw, portDraw);
-                Assert.True(diff is null, $"frame {frame} (phase {phase}, mouse {step}): {diff}");
-                Assert.True(nativeState == portState, $"frame {frame} (phase {phase}, mouse {step}):\n  imnodes: {nativeState}\n  port:    {portState}");
-                seen.Add($"{phase}|{portState}");
+                string state = port.State() + Kept(port);
+                string line = RecordLine(frame, phase, DrawData(), state);
+                if (!rerecord)
+                {
+                    Assert.True(frame < recorded.Length, $"frame {frame} (phase {phase}): the recording {file} ends at {recorded.Length} frames");
+                    string? diff = RecordDifference(recorded[frame], line);
+                    Assert.True(diff is null, $"frame {frame} (phase {phase}, mouse {step}) against {file}: {diff}");
+                }
+                lines.Add(line);
+                seen.Add($"{phase}|{state}");
             }
         }
         Assert.True(frame > 80, $"the script ran {frame} frames");
+        Assert.True(rerecord || frame == recorded.Length, $"the script ran {frame} frames; the recording {file} has {recorded.Length}");
 
         // The script did what it says, so the comparison covered it.
         string all = string.Join('\n', seen);
@@ -1389,6 +1258,91 @@ public unsafe class NodeEditorOracleTests
         Assert.True(Saw(20, "dropped 33/33"), "the link dropped on the minimap\n" + all);
         Assert.True(Saw(21, "selected [1 2]"), "nodes 1 and 2 box-selected\n" + all);
         Assert.True(Saw(22, "selected [5]") && Saw(22, "selected []"), "the press where the minimap was cleared the selection\n" + all);
+
+        if (rerecord)
+        {
+            string path = RecordingInSource(file);
+            File.WriteAllText(path, string.Join('\n', RecordingHeader(variant, rerecorded: true).Concat(lines)) + "\n");
+            Assert.Fail($"rerecorded {path} from the port ({frame} frames). Review the diff, commit it, and run again without {RerecordVariable}.");
+        }
+    }
+
+    /// <summary>The recording's file name, in <c>Reference/nodeoracle/</c>.</summary>
+    private static string RecordingName(Variant variant) => variant.ToString().ToLowerInvariant() + ".txt";
+
+    /// <summary>The recording's frames, its comment lines left out.</summary>
+    private static string[] ReadRecording(string file)
+    {
+        string path = TestPaths.Reference(Path.Combine("nodeoracle", file));
+        Assert.True(File.Exists(path), $"no recording at {path}: set {RerecordVariable}=1 to make one from the port");
+        return File.ReadAllLines(path).Where(l => l.Length > 0 && !l.StartsWith('#')).ToArray();
+    }
+
+    /// <summary>Where the recording lives in the source tree, found from this
+    /// file's own path, for <see cref="RerecordVariable"/>.</summary>
+    private static string RecordingInSource(string file, [CallerFilePath] string here = "")
+    {
+        string dir = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "Reference", "nodeoracle"));
+        Assert.True(Directory.Exists(dir), $"the source tree's recordings aren't at {dir}");
+        return Path.Combine(dir, file);
+    }
+
+    /// <summary>The comment lines at the top of a recording.</summary>
+    private static string[] RecordingHeader(Variant variant, bool rerecorded) =>
+    [
+        $"# NodeEditorOracleTests, variant {variant}: the node editor, frame by frame.",
+        rerecorded
+            ? $"# Rerecorded from the port ({RerecordVariable}=1) on {DateTime.Now:yyyy-MM-dd}. Native imnodes' own recording is in git history."
+            : "# Recorded from native imnodes b2ec254 (Hexa.NET.ImNodes 2.2.9, cimnodes.dll) on 2026-12-09, when the port matched every line.",
+        "# A line: frame phase | each draw list as commands/vertices/indices:first 64 bits of a SHA-256 | the state the library reports.",
+    ];
+
+    /// <summary>Where a frame differs from its recording: which draw list, or
+    /// which field of the state, with both values; or null.</summary>
+    private static string? RecordDifference(string recorded, string now)
+    {
+        if (recorded == now) return null;
+        string[] a = recorded.Split(" | "), b = now.Split(" | ");
+        if (a.Length != 3 || b.Length != 3) return $"a line isn't three parts:\n  recorded: {Trim(recorded)}\n  now:      {Trim(now)}";
+        if (a[0] != b[0]) return $"frame and phase: recorded '{a[0]}', now '{b[0]}'";
+        if (a[1] != b[1])
+        {
+            string[] x = a[1].Split(' '), y = b[1].Split(' ');
+            if (x.Length != y.Length) return $"{x.Length} draw lists recorded, {y.Length} now:\n  recorded: {a[1]}\n  now:      {b[1]}";
+            for (int l = 0; l < x.Length; l++)
+            {
+                if (x[l] != y[l]) return $"draw list {l} (commands/vertices/indices:hash): recorded {x[l]}, now {y[l]}";
+            }
+        }
+        List<string> f = Fields(a[2]), g = Fields(b[2]);
+        for (int i = 0; i < Math.Max(f.Count, g.Count); i++)
+        {
+            string x = i < f.Count ? f[i] : "(none)", y = i < g.Count ? g[i] : "(none)";
+            if (x != y) return $"state field {i}: recorded '{x}', now '{y}'\n  recorded: {Trim(a[2])}\n  now:      {Trim(b[2])}";
+        }
+        return $"lines differ:\n  recorded: {Trim(recorded)}\n  now:      {Trim(now)}";
+    }
+
+    /// <summary>A state line's fields: split at ", " outside brackets, so a
+    /// position's two coordinates stay together.</summary>
+    private static List<string> Fields(string state)
+    {
+        var fields = new List<string>();
+        int depth = 0, start = 0;
+        for (int i = 0; i < state.Length; i++)
+        {
+            char c = state[i];
+            if (c is '(' or '[') depth++;
+            else if (c is ')' or ']') depth--;
+            else if (depth == 0 && c == ',' && i + 1 < state.Length && state[i + 1] == ' ')
+            {
+                fields.Add(state[start..i]);
+                start = i + 2;
+                i++;
+            }
+        }
+        fields.Add(state[start..]);
+        return fields;
     }
 
     /// <summary>
