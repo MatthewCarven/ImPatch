@@ -171,8 +171,13 @@ public static unsafe partial class NodeEditor
         // channel.
         g.CanvasDrawList.ChannelsSetCurrent(0);
 
-        // N1.3: DrawLink for each link in use. None is until Link is ported.
-        AssertNoLinks(editor.Links);
+        for (int linkIdx = 0; linkIdx < editor.Links.Pool.Count; ++linkIdx)
+        {
+            if (editor.Links.InUse[linkIdx])
+            {
+                DrawLink(editor, linkIdx);
+            }
+        }
 
         // Render the click interaction UI elements (partial links, box selector) on top of everything
         // else.
@@ -182,8 +187,8 @@ public static unsafe partial class NodeEditor
 
         if (IsMiniMapActive())
         {
-            // N1.3: CalcMiniMapLayout and MiniMapUpdate. MiniMap isn't
-            // ported yet, so the minimap is never active.
+            CalcMiniMapLayout();
+            MiniMapUpdate();
         }
 
         // Handle node graph interaction
@@ -192,9 +197,7 @@ public static unsafe partial class NodeEditor
         {
             if (g.LeftMouseClicked && g.HoveredLinkIdx != -1)
             {
-                // N1.3: BeginLinkInteraction. No link is hovered until
-                // links are ported.
-                Check.Assert(false, "links are not ported yet (plan step N1.3)");
+                BeginLinkInteraction(editor, g.HoveredLinkIdx, g.HoveredPinIdx);
             }
 
             else if (g.LeftMouseClicked && g.HoveredPinIdx != -1)
@@ -259,23 +262,6 @@ public static unsafe partial class NodeEditor
     /// <see cref="EndNodeEditor"/>, as imnodes' <c>IsEditorHovered</c> needs
     /// the canvas window current.</summary>
     public static bool IsEditorHovered() => MouseInCanvas();
-
-    // [SECTION] the minimap, N1.3
-
-    /// <summary>imnodes' <c>IsMiniMapActive</c>. Only <c>MiniMap</c> turns it
-    /// on, and that is N1.3's.</summary>
-    private static bool IsMiniMapActive()
-    {
-        EditorContext editor = Editor;
-        return editor.MiniMapEnabled && editor.MiniMapSizeFraction > 0.0f;
-    }
-
-    private static bool IsMiniMapHovered()
-    {
-        EditorContext editor = Editor;
-        return IsMiniMapActive() &&
-               ImGui.IsMouseHoveringRect(editor.MiniMapRectScreenSpace.Min, editor.MiniMapRectScreenSpace.Max);
-    }
 
     // [SECTION] nodes
 
@@ -469,5 +455,40 @@ public static unsafe partial class NodeEditor
         NodeData node = editor.Nodes.Pool[g.CurrentNodeIdx];
         pin.AttributeRect = GetItemRect();
         node.PinIndices.Add(g.CurrentPinIdx);
+    }
+
+    // [SECTION] links
+
+    /// <summary>
+    /// Submits a link from one attribute's pin to another's, drawn under the
+    /// nodes in the current link colours. Call between the nodes and
+    /// <see cref="EndNodeEditor"/>, every frame the link should exist: the
+    /// app keeps its links, and a link not submitted is forgotten.
+    /// </summary>
+    public static void Link(int id, int startAttributeId, int endAttributeId)
+    {
+        NodesContext g = G;
+        Check.Assert(g.CurrentScope == Scope.Editor, "Link outside BeginNodeEditor (or inside a node)");
+
+        EditorContext editor = Editor;
+        LinkData link = ObjectPools.FindOrCreateObject(editor.Links, id);
+        link.Id = id;
+        link.StartPinIdx = ObjectPools.FindOrCreateIndex(editor.Pins, startAttributeId);
+        link.EndPinIdx = ObjectPools.FindOrCreateIndex(editor.Pins, endAttributeId);
+        link.ColorStyle.Base = g.Style.Colors[(int)NodesCol.Link];
+        link.ColorStyle.Hovered = g.Style.Colors[(int)NodesCol.LinkHovered];
+        link.ColorStyle.Selected = g.Style.Colors[(int)NodesCol.LinkSelected];
+
+        // Check if this link was created by the current link event
+        ref LinkCreationState creation = ref editor.ClickInteraction.LinkCreation;
+        if ((editor.ClickInteraction.Type == ClickInteractionType.LinkCreation &&
+             (editor.Pins.Pool[link.EndPinIdx].Flags & AttributeFlags.EnableLinkCreationOnSnap) != 0 &&
+             creation.StartPinIdx == link.StartPinIdx &&
+             creation.EndPinIdx == link.EndPinIdx) ||
+            (creation.StartPinIdx == link.EndPinIdx &&
+             creation.EndPinIdx == link.StartPinIdx))
+        {
+            g.SnapLinkIdx = ObjectPools.FindOrCreateIndex(editor.Links, id);
+        }
     }
 }

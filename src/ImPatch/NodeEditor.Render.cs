@@ -267,5 +267,51 @@ public static partial class NodeEditor
         }
     }
 
-    // N1.3: DrawLink.
+    private static void DrawLink(EditorContext editor, int linkIdx)
+    {
+        NodesContext g = G;
+        LinkData link = editor.Links.Pool[linkIdx];
+        PinData startPin = editor.Pins.Pool[link.StartPinIdx];
+        PinData endPin = editor.Pins.Pool[link.EndPinIdx];
+
+        CubicBezier cubicBezier = GetCubicBezier(startPin.Pos, endPin.Pos, startPin.Type, g.Style.LinkLineSegmentsPerLength);
+
+        bool linkHovered =
+            g.HoveredLinkIdx == linkIdx &&
+            editor.ClickInteraction.Type != ClickInteractionType.BoxSelection;
+
+        if (linkHovered)
+        {
+            g.HoveredLinkIdx = linkIdx;
+        }
+
+        // It's possible for a link to be deleted in begin_link_interaction. A user
+        // may detach a link, resulting in the link wire snapping to the mouse
+        // position.
+        //
+        // In other words, skip rendering the link if it was deleted.
+        if (g.DeletedLinkIdx == linkIdx)
+        {
+            return;
+        }
+
+        uint linkColor = link.ColorStyle.Base;
+        if (editor.SelectedLinkIndices.Contains(linkIdx))
+        {
+            linkColor = link.ColorStyle.Selected;
+        }
+        else if (linkHovered)
+        {
+            linkColor = link.ColorStyle.Hovered;
+        }
+
+        g.CanvasDrawList.AddBezierCubic(
+            cubicBezier.P0,
+            cubicBezier.P1,
+            cubicBezier.P2,
+            cubicBezier.P3,
+            linkColor,
+            g.Style.LinkThickness,
+            cubicBezier.NumSegments);
+    }
 }

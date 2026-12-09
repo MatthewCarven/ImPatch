@@ -96,7 +96,29 @@ public static partial class NodeEditor
         }
     }
 
-    // N1.3: BeginLinkSelection, BeginLinkDetach and BeginLinkInteraction.
+    private static void BeginLinkSelection(EditorContext editor, int linkIdx)
+    {
+        editor.ClickInteraction.Type = ClickInteractionType.Link;
+        // When a link is selected, clear all other selections, and insert the link
+        // as the sole selection.
+        editor.SelectedNodeIndices.Clear();
+        editor.SelectedLinkIndices.Clear();
+        editor.SelectedLinkIndices.Add(linkIdx);
+    }
+
+    /// <summary>Takes the link off <paramref name="detachPinIdx"/>: a new
+    /// link is dragged from its other end, and the link itself is reported
+    /// destroyed (<see cref="IsLinkDestroyed"/>).</summary>
+    private static void BeginLinkDetach(EditorContext editor, int linkIdx, int detachPinIdx)
+    {
+        LinkData link = editor.Links.Pool[linkIdx];
+        ref ClickInteractionState state = ref editor.ClickInteraction;
+        state.Type = ClickInteractionType.LinkCreation;
+        state.LinkCreation.EndPinIdx = -1;
+        state.LinkCreation.StartPinIdx =
+            detachPinIdx == link.StartPinIdx ? link.EndPinIdx : link.StartPinIdx;
+        G.DeletedLinkIdx = linkIdx;
+    }
 
     private static void BeginLinkCreation(EditorContext editor, int hoveredPinIdx)
     {
@@ -105,6 +127,56 @@ public static partial class NodeEditor
         editor.ClickInteraction.LinkCreation.EndPinIdx = -1;
         editor.ClickInteraction.LinkCreation.Type = LinkCreationType.Standard;
         G.UIState |= UIState.LinkStarted;
+    }
+
+    /// <summary>A left press on a link: with the detach modifier held it
+    /// detaches the link at its nearer end; on a pin it detaches (if the pin
+    /// allows a drag to) or starts a new link; elsewhere it selects the
+    /// link. <paramref name="pinIdx"/> is the hovered pin, or -1.</summary>
+    private static void BeginLinkInteraction(EditorContext editor, int linkIdx, int pinIdx = -1)
+    {
+        NodesContext g = G;
+        // Check if we are clicking the link with the modifier pressed.
+        // This will in a link detach via clicking.
+
+        bool modifierPressed = NodesIO.IsHeld(g.Io.LinkDetachWithModifierClick, ImGui.GetIO());
+
+        if (modifierPressed)
+        {
+            LinkData link = editor.Links.Pool[linkIdx];
+            PinData startPin = editor.Pins.Pool[link.StartPinIdx];
+            PinData endPin = editor.Pins.Pool[link.EndPinIdx];
+            Vector2 mousePos = g.MousePos;
+            float distToStart = LengthSqr(startPin.Pos - mousePos);
+            float distToEnd = LengthSqr(endPin.Pos - mousePos);
+            int closestPinIdx = distToStart < distToEnd ? link.StartPinIdx : link.EndPinIdx;
+
+            editor.ClickInteraction.Type = ClickInteractionType.LinkCreation;
+            BeginLinkDetach(editor, linkIdx, closestPinIdx);
+            editor.ClickInteraction.LinkCreation.Type = LinkCreationType.FromDetach;
+        }
+        else
+        {
+            if (pinIdx != -1)
+            {
+                AttributeFlags hoveredPinFlags = editor.Pins.Pool[pinIdx].Flags;
+
+                // Check the 'click and drag to detach' case.
+                if ((hoveredPinFlags & AttributeFlags.EnableLinkDetachWithDragClick) != 0)
+                {
+                    BeginLinkDetach(editor, linkIdx, pinIdx);
+                    editor.ClickInteraction.LinkCreation.Type = LinkCreationType.FromDetach;
+                }
+                else
+                {
+                    BeginLinkCreation(editor, pinIdx);
+                }
+            }
+            else
+            {
+                BeginLinkSelection(editor, linkIdx);
+            }
+        }
     }
 
     private static void BeginCanvasInteraction(EditorContext editor)
@@ -171,9 +243,29 @@ public static partial class NodeEditor
 
         editor.SelectedLinkIndices.Clear();
 
-        // N1.3: the test for overlap against links (RectangleOverlapsLink).
-        // No link can be in use until Link is ported.
-        AssertNoLinks(editor.Links);
+        // Test for overlap against links
+
+        for (int linkIdx = 0; linkIdx < editor.Links.Pool.Count; ++linkIdx)
+        {
+            if (editor.Links.InUse[linkIdx])
+            {
+                LinkData link = editor.Links.Pool[linkIdx];
+
+                PinData pinStart = editor.Pins.Pool[link.StartPinIdx];
+                PinData pinEnd = editor.Pins.Pool[link.EndPinIdx];
+                Rect nodeStartRect = editor.Nodes.Pool[pinStart.ParentNodeIdx].Rect;
+                Rect nodeEndRect = editor.Nodes.Pool[pinEnd.ParentNodeIdx].Rect;
+
+                Vector2 start = GetScreenSpacePinCoordinates(nodeStartRect, pinStart.AttributeRect, pinStart.Type);
+                Vector2 end = GetScreenSpacePinCoordinates(nodeEndRect, pinEnd.AttributeRect, pinEnd.Type);
+
+                // Test
+                if (RectangleOverlapsLink(boxRect, start, end, pinStart.Type))
+                {
+                    editor.SelectedLinkIndices.Add(linkIdx);
+                }
+            }
+        }
     }
 
     private static void TranslateSelectedNodes(EditorContext editor)
@@ -203,7 +295,73 @@ public static partial class NodeEditor
         }
     }
 
-    // N1.3: LinkPredicate, FindDuplicateLink and ShouldLinkSnapToPin.
+    /// <summary>imnodes' <c>LinkPredicate</c>: whether two links join the
+    /// same two pins, in either direction.</summary>
+    private static bool LinkPredicate(int lhsStart, int lhsEnd, int rhsStart, int rhsEnd)
+    {
+        // Do a unique compare by sorting the pins' addresses.
+        // This catches duplicate links, whether they are in the
+        // same direction or not.
+        // Sorting by pin index should have the uniqueness guarantees as sorting
+        // by id -- each unique id will get one slot in the link pool array.
+
+        if (lhsStart > lhsEnd)
+        {
+            (lhsStart, lhsEnd) = (lhsEnd, lhsStart);
+        }
+
+        if (rhsStart > rhsEnd)
+        {
+            (rhsStart, rhsEnd) = (rhsEnd, rhsStart);
+        }
+
+        return lhsStart == rhsStart && lhsEnd == rhsEnd;
+    }
+
+    /// <summary>The link in use that already joins the two pins, or -1.</summary>
+    private static int FindDuplicateLink(EditorContext editor, int startPinIdx, int endPinIdx)
+    {
+        for (int linkIdx = 0; linkIdx < editor.Links.Pool.Count; ++linkIdx)
+        {
+            LinkData link = editor.Links.Pool[linkIdx];
+            if (LinkPredicate(startPinIdx, endPinIdx, link.StartPinIdx, link.EndPinIdx) && editor.Links.InUse[linkIdx])
+            {
+                return linkIdx;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Whether the dragged link snaps to the hovered pin: one on
+    /// another node, of the other kind, and not already joined to the start
+    /// (unless by the link this drag made on snapping).</summary>
+    private static bool ShouldLinkSnapToPin(EditorContext editor, PinData startPin, int hoveredPinIdx, int duplicateLink)
+    {
+        PinData endPin = editor.Pins.Pool[hoveredPinIdx];
+
+        // The end pin must be in a different node
+        if (startPin.ParentNodeIdx == endPin.ParentNodeIdx)
+        {
+            return false;
+        }
+
+        // The end pin must be of a different type
+        if (startPin.Type == endPin.Type)
+        {
+            return false;
+        }
+
+        // The link to be created must not be a duplicate, unless it is the link which was created on
+        // snap. In that case we want to snap, since we want it to appear visually as if the created
+        // link remains snapped to the pin.
+        if (duplicateLink != -1 && !(duplicateLink == G.SnapLinkIdx))
+        {
+            return false;
+        }
+
+        return true;
+    }
 
     private static void ClickInteractionUpdate(EditorContext editor)
     {
@@ -277,14 +435,78 @@ public static partial class NodeEditor
             break;
             case ClickInteractionType.LinkCreation:
             {
-                // N1.3: the link being dragged (snapping to a pin, its curve,
-                // the created and dropped events). Until then a drag from a
-                // pin draws nothing and ends, at the release, as a drop away
-                // from any pin does.
+                PinData startPin = editor.Pins.Pool[editor.ClickInteraction.LinkCreation.StartPinIdx];
+
+                int maybeDuplicateLinkIdx =
+                    g.HoveredPinIdx != -1
+                        ? FindDuplicateLink(editor, editor.ClickInteraction.LinkCreation.StartPinIdx, g.HoveredPinIdx)
+                        : -1;
+
+                bool shouldSnap =
+                    g.HoveredPinIdx != -1 &&
+                    ShouldLinkSnapToPin(editor, startPin, g.HoveredPinIdx, maybeDuplicateLinkIdx);
+
+                // If we created on snap and the hovered pin is empty or changed, then we need signal that
+                // the link's state has changed.
+                bool snappingPinChanged =
+                    editor.ClickInteraction.LinkCreation.EndPinIdx != -1 &&
+                    !(g.HoveredPinIdx == editor.ClickInteraction.LinkCreation.EndPinIdx);
+
+                // Detach the link that was created by this link event if it's no longer in snap range
+                if (snappingPinChanged && g.SnapLinkIdx != -1)
+                {
+                    BeginLinkDetach(editor, g.SnapLinkIdx, editor.ClickInteraction.LinkCreation.EndPinIdx);
+                }
+
+                Vector2 startPos = GetScreenSpacePinCoordinates(editor, startPin);
+                // If we are within the hover radius of a receiving pin, snap the link
+                // endpoint to it
+                Vector2 endPos = shouldSnap
+                    ? GetScreenSpacePinCoordinates(editor, editor.Pins.Pool[g.HoveredPinIdx])
+                    : g.MousePos;
+
+                CubicBezier cubicBezier = GetCubicBezier(startPos, endPos, startPin.Type, g.Style.LinkLineSegmentsPerLength);
+                g.CanvasDrawList.AddBezierCubic(
+                    cubicBezier.P0,
+                    cubicBezier.P1,
+                    cubicBezier.P2,
+                    cubicBezier.P3,
+                    g.Style.Colors[(int)NodesCol.Link],
+                    g.Style.LinkThickness,
+                    cubicBezier.NumSegments);
+
+                bool linkCreationOnSnap =
+                    g.HoveredPinIdx != -1 &&
+                    (editor.Pins.Pool[g.HoveredPinIdx].Flags & AttributeFlags.EnableLinkCreationOnSnap) != 0;
+
+                if (!shouldSnap)
+                {
+                    editor.ClickInteraction.LinkCreation.EndPinIdx = -1;
+                }
+
+                bool createLink = shouldSnap && (g.LeftMouseReleased || linkCreationOnSnap);
+
+                if (createLink && maybeDuplicateLinkIdx == -1)
+                {
+                    // Avoid send OnLinkCreated() events every frame if the snap link is not saved
+                    // (only applies for EnableLinkCreationOnSnap)
+                    if (!g.LeftMouseReleased &&
+                        editor.ClickInteraction.LinkCreation.EndPinIdx == g.HoveredPinIdx)
+                    {
+                        break;
+                    }
+
+                    g.UIState |= UIState.LinkCreated;
+                    editor.ClickInteraction.LinkCreation.EndPinIdx = g.HoveredPinIdx;
+                }
+
                 if (g.LeftMouseReleased)
                 {
                     editor.ClickInteraction.Type = ClickInteractionType.None;
-                    g.UIState |= UIState.LinkDropped;
+                    if (!createLink)
+                    {
+                        g.UIState |= UIState.LinkDropped;
+                    }
                 }
             }
             break;
@@ -430,20 +652,73 @@ public static partial class NodeEditor
         return nodeIdxOnTop;
     }
 
-    /// <summary>N1.3: the link the mouse is nearest, or the link on the
-    /// hovered pin. No link can be in use until <c>Link</c> is ported, so
-    /// none is hovered.</summary>
+    /// <summary>The hovered link, or -1: with a pin hovered, the first link
+    /// on that pin; otherwise the nearest link within the hover
+    /// distance.</summary>
     private static int ResolveHoveredLink(ObjectPool<LinkData> links, ObjectPool<PinData> pins)
     {
-        AssertNoLinks(links);
-        return -1;
-    }
+        NodesContext g = G;
+        float smallestDistance = float.MaxValue;
+        int linkIdxWithSmallestDistance = -1;
 
-    /// <summary>The stubs marked N1.3 hold only while no link is in use.</summary>
-    private static void AssertNoLinks(ObjectPool<LinkData> links)
-    {
-        for (int i = 0; i < links.InUse.Count; ++i)
-            Check.Assert(!links.InUse[i], "links are not ported yet (plan step N1.3)");
+        // There are two ways a link can be detected as "hovered".
+        // 1. The link is within hover distance to the mouse. The closest such link is selected as being
+        // hovered over.
+        // 2. If the link is connected to the currently hovered pin.
+        //
+        // The latter is a requirement for link detaching with drag click to work, as both a link and
+        // pin are required to be hovered over for the feature to work.
+
+        for (int idx = 0; idx < links.Pool.Count; ++idx)
+        {
+            if (!links.InUse[idx])
+            {
+                continue;
+            }
+
+            LinkData link = links.Pool[idx];
+            PinData startPin = pins.Pool[link.StartPinIdx];
+            PinData endPin = pins.Pool[link.EndPinIdx];
+
+            // If there is a hovered pin links can only be considered hovered if they use that pin
+            if (g.HoveredPinIdx != -1)
+            {
+                if (g.HoveredPinIdx == link.StartPinIdx || g.HoveredPinIdx == link.EndPinIdx)
+                {
+                    return idx;
+                }
+                continue;
+            }
+
+            // TODO: the calculated CubicBeziers could be cached since we generate them again when
+            // rendering the links
+
+            CubicBezier cubicBezier = GetCubicBezier(startPin.Pos, endPin.Pos, startPin.Type, g.Style.LinkLineSegmentsPerLength);
+
+            // The distance test
+            {
+                Rect linkRect = GetContainingRectForCubicBezier(cubicBezier);
+
+                // First, do a simple bounding box test against the box containing the link
+                // to see whether calculating the distance to the link is worth doing.
+                if (linkRect.Contains(g.MousePos))
+                {
+                    float distance = GetDistanceToCubicBezier(g.MousePos, cubicBezier, cubicBezier.NumSegments);
+
+                    // TODO: GImNodes->Style.LinkHoverDistance could be also copied into ImLinkData,
+                    // since we're not calling this function in the same scope as ImNodes::Link(). The
+                    // rendered/detected link might have a different hover distance than what the user
+                    // had specified when calling Link()
+                    if (distance < g.Style.LinkHoverDistance && distance < smallestDistance)
+                    {
+                        smallestDistance = distance;
+                        linkIdxWithSmallestDistance = idx;
+                    }
+                }
+            }
+        }
+
+        return linkIdxWithSmallestDistance;
     }
 
     /// <summary>ImGui's <c>ImLengthSqr</c>, written out: x² + y², each

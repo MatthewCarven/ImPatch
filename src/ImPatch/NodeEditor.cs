@@ -18,10 +18,12 @@ namespace CSharpSynthRack.Nodes;
 /// colour, style and attribute-flag stacks, node positions, the selection and
 /// the per-frame queries (plan step N1.1, this file); the canvas, nodes, title
 /// bars, attributes, pins, draw channels and depth order, node drag, hover and
-/// box selection of nodes (step N1.2, the other <c>NodeEditor.*.cs</c> files).
-/// Links (drawing, hover, creation, detach, their box selection) and the
-/// minimap come in step N1.3; until then the code paths that need them are
-/// stubs marked "N1.3". The INI save and load are not ported: the app keeps
+/// box selection of nodes (step N1.2, <c>NodeEditor.Canvas.cs</c>,
+/// <c>.DrawList.cs</c>, <c>.Interaction.cs</c> and <c>.Render.cs</c>); links
+/// (drawing, hover, creation from either end, drop, detach, click and box
+/// selection) and the minimap (step N1.3, those files and
+/// <c>NodeEditor.Bezier.cs</c> and <c>.MiniMap.cs</c>). That is all of
+/// imnodes but the INI save and load, which are not ported: the app keeps
 /// node positions in the patch file.</para>
 /// <para>Differences from imnodes' API, all in what C# offers rather than in
 /// behaviour: ids come back through <c>out</c> parameters, and selections into

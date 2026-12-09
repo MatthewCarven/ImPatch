@@ -9,18 +9,25 @@ using Hexa.NET.ImNodes;
 namespace CSharpSynthRack.Tests.Nodes;
 
 /// <summary>
-/// The port against imnodes itself (plan step N1.2): the same scene of nodes,
-/// title bars, attributes and pins, driven by the same mouse, through native
-/// imnodes (Hexa.NET.ImNodes, cimnodes.dll) and through the port, each in its
-/// own headless ImGui context. Every frame, every draw list ImGui renders
-/// (vertices, indices, commands) and what each library reports (hover,
-/// positions, panning, selection) must be the same, bit for bit. The mouse
-/// hovers nodes and pins (one pin covered by another node), drags a node
-/// behind another to the front, pans, box-selects, Ctrl-adds to the
-/// selection and drags two nodes, drags a node out of the canvas so it
-/// auto-pans, presses a button inside a node, and clicks empty canvas; a node
-/// comes and one goes. Links and the minimap are step N1.3's, so the scene
-/// has none and never presses a pin.
+/// The port against imnodes itself (plan steps N1.2 and N1.3): the same scene
+/// of nodes, title bars, attributes, pins, links and a minimap, driven by the
+/// same mouse, through native imnodes (Hexa.NET.ImNodes, cimnodes.dll) and
+/// through the port, each in its own headless ImGui context. Each side keeps
+/// its links as an app does, adding the links its library reports made and
+/// removing the ones it reports destroyed. Every frame, every draw list ImGui
+/// renders (vertices, indices, commands) and what each library reports
+/// (hover, positions, panning, selection, the link events, the minimap's
+/// hover callback) must be the same, bit for bit. The mouse hovers nodes and
+/// pins (one pin covered by another node), drags a node behind another to
+/// the front, pans, box-selects nodes and links, Ctrl-adds to the selection
+/// and drags two nodes, drags a node out of the canvas so it auto-pans,
+/// presses a button inside a node, and clicks empty canvas; a node comes and
+/// one goes, with their links. Then it hovers and clicks a link, box-selects
+/// it alone, makes links from an output and from an input (one over a pin
+/// that makes its link on snapping, in the variant), drags a duplicate, drags
+/// from a linked input out of the canvas and drops it on the minimap (which
+/// detaches it, in the variant), detaches links with Ctrl at a pin and along
+/// a curve, and hovers, presses and drags in the minimap.
 /// </summary>
 [Collection(ImGuiContextCollection.Name)]
 public unsafe class NodeEditorOracleTests
@@ -33,9 +40,13 @@ public unsafe class NodeEditorOracleTests
     private static readonly Vector2 HostPos = new(20, 20);
     private static readonly Vector2 HostSize = new(760, 560);
 
-    /// <summary>The style and IO a run uses: imnodes' defaults, or a variant
-    /// with primary grid lines, grid snapping, pins set out from the edge, no
-    /// node outline and Alt as the three-button-mouse emulation.</summary>
+    /// <summary>The style and IO a run uses: imnodes' defaults with the
+    /// minimap at the bottom left, or a variant with primary grid lines, grid
+    /// snapping, pins set out from the edge, no node outline, Alt as the
+    /// three-button-mouse emulation, other link and minimap sizes, the
+    /// minimap at the top right, and two attribute flags: node 2's input
+    /// makes its link on snapping, and a drag from node 5's input detaches
+    /// its link. Ctrl+click detaches links in both, as in the app.</summary>
     public enum Variant
     {
         Defaults,
@@ -66,14 +77,68 @@ public unsafe class NodeEditorOracleTests
 
     private static int OutAttr(int node) => node * 10 + 3;
 
+    /// <summary>A link of the scene: its id and its two attributes.</summary>
+    private readonly record struct Cable(int Id, int Start, int End);
+
+    /// <summary>The links a side starts with: node 1 to node 3, node 3 to
+    /// node 4 (while node 4 is shown) and node 2 to node 5 (once node 5 is).
+    /// A link is submitted only while both its nodes are.</summary>
+    private static readonly Cable[] InitialCables =
+    [
+        new(1, OutAttr(1), InAttr(3)),
+        new(2, OutAttr(3), InAttr(4)),
+        new(3, OutAttr(2), InAttr(5)),
+    ];
+
+    /// <summary>The attribute flags on a node's input in a variant.</summary>
+    private static AttributeFlags InFlags(int node, Variant variant) => variant != Variant.Snapping
+        ? AttributeFlags.None
+        : node switch
+        {
+            2 => AttributeFlags.EnableLinkCreationOnSnap,
+            5 => AttributeFlags.EnableLinkDetachWithDragClick,
+            _ => AttributeFlags.None,
+        };
+
     /// <summary>One library and its own ImGui context.</summary>
     private abstract class Side : IDisposable
     {
         public ImGuiContextPtr Gui;
+        public Variant Variant;
         public readonly float[] Values = new float[8];
         public readonly bool[] Placed = new bool[8];
         public readonly bool[] Shown = new bool[8];
         public Vector2 ButtonMin, ButtonMax;
+
+        /// <summary>The links, as the app keeps its cables.</summary>
+        public readonly Cable[] Cables = new Cable[16];
+        public int CableCount;
+        private int _nextCableId;
+
+        /// <summary>The nodes the minimap's hover callback named this frame,
+        /// one bit per id.</summary>
+        public int MiniMapHovers;
+
+        public void ResetCables()
+        {
+            InitialCables.CopyTo(Cables, 0);
+            CableCount = InitialCables.Length;
+            _nextCableId = InitialCables.Length + 1;
+        }
+
+        private void AddCable(int start, int end) => Cables[CableCount++] = new Cable(_nextCableId++, start, end);
+
+        private void RemoveCable(int id)
+        {
+            for (int i = 0; i < CableCount; i++)
+            {
+                if (Cables[i].Id != id) continue;
+                Array.Copy(Cables, i + 1, Cables, i, CableCount - i - 1);
+                CableCount--;
+                return;
+            }
+            throw new InvalidOperationException($"no link {id} to destroy");
+        }
 
         public abstract void MakeCurrent();
 
@@ -107,6 +172,18 @@ public unsafe class NodeEditorOracleTests
 
         public abstract void EndStaticAttribute();
 
+        public abstract void PushAttributeFlag(AttributeFlags flag);
+
+        public abstract void PopAttributeFlag();
+
+        public abstract void Link(int id, int start, int end);
+
+        public abstract void MiniMap(float fraction, MiniMapLocation location);
+
+        public abstract bool LinkCreated(out int start, out int end);
+
+        public abstract bool LinkDestroyed(out int id);
+
         public abstract string State();
 
         public abstract void Dispose();
@@ -126,6 +203,7 @@ public unsafe class NodeEditorOracleTests
             ImGui.SetNextWindowSize(HostSize);
             ImGui.Begin("host", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings);
             ImGui.TextUnformatted("header");
+            MiniMapHovers = 0;
             BeginNodeEditor();
             foreach (var node in Scene)
             {
@@ -150,9 +228,12 @@ public unsafe class NodeEditorOracleTests
                     ImGui.TextUnformatted(node.Title);
                     EndNodeTitleBar();
                 }
+                AttributeFlags flags = InFlags(node.Id, Variant);
+                if (flags != AttributeFlags.None) PushAttributeFlag(flags);
                 BeginInputAttribute(InAttr(node.Id), node.In);
                 ImGui.TextUnformatted("< in");
                 EndInputAttribute();
+                if (flags != AttributeFlags.None) PopAttributeFlag();
                 BeginStaticAttribute(StaticAttr(node.Id));
                 if (node.Button)
                 {
@@ -178,7 +259,31 @@ public unsafe class NodeEditorOracleTests
                     for (int i = 0; i < 4; i++) PopColorStyle();
                 }
             }
+            for (int c = 0; c < CableCount; c++)
+            {
+                Cable cable = Cables[c];
+                if (!Shown[cable.Start / 10] || !Shown[cable.End / 10]) continue;
+                // Links from node 3 in their own colours, as the app colours
+                // cables by kind.
+                bool coloured = cable.Start / 10 == 3;
+                if (coloured)
+                {
+                    PushColorStyle(NodesCol.Link, 0xC040C0FF);
+                    PushColorStyle(NodesCol.LinkHovered, 0xFF60E0FF);
+                    PushColorStyle(NodesCol.LinkSelected, 0xFFFFFFFF);
+                }
+                Link(cable.Id, cable.Start, cable.End);
+                if (coloured)
+                {
+                    for (int i = 0; i < 3; i++) PopColorStyle();
+                }
+            }
+            if (Variant == Variant.Snapping) MiniMap(0.25f, MiniMapLocation.TopRight);
+            else MiniMap(0.2f, MiniMapLocation.BottomLeft);
             EndNodeEditor();
+            // The app's part: keep the links as the library reports.
+            if (LinkDestroyed(out int gone)) RemoveCable(gone);
+            if (LinkCreated(out int start, out int end)) AddCable(start, end);
             ImGui.End();
             ImGui.Render();
         }
@@ -188,9 +293,13 @@ public unsafe class NodeEditorOracleTests
     {
         private readonly ImNodesContextPtr _nodes;
         private readonly ImNodesEditorContextPtr _editor;
+        private readonly ImNodesMiniMapNodeHoveringCallback _hover;
 
         public NativeSide(Variant variant)
         {
+            Variant = variant;
+            _hover = (id, _) => MiniMapHovers |= 1 << id;
+            ResetCables();
             ImGui.SetAllocatorFunctions(s_alloc, s_free);
             ImNodes.SetAllocatorFunctions(s_alloc, s_free, null);
             Gui = HeadlessImGui.Create(Display);
@@ -199,11 +308,17 @@ public unsafe class NodeEditorOracleTests
             ImNodes.SetCurrentContext(_nodes);
             _editor = ImNodes.EditorContextCreate();
             ImNodes.EditorContextSet(_editor);
+            ImNodes.GetIO().LinkDetachWithModifierClick.Modifier = (bool*)&ImGui.GetIO().Handle->KeyCtrl;
             if (variant == Variant.Snapping)
             {
                 var style = ImNodes.GetStyle();
                 style.Flags = ImNodesStyleFlags.GridLines | ImNodesStyleFlags.GridLinesPrimary | ImNodesStyleFlags.GridSnapping;
                 style.PinOffset = 3f;
+                style.LinkThickness = 2.5f;
+                style.LinkLineSegmentsPerLength = 0.05f;
+                style.LinkHoverDistance = 8f;
+                style.MiniMapPadding = new Vector2(6f, 5f);
+                style.MiniMapOffset = new Vector2(10f, 6f);
                 ImNodes.GetIO().EmulateThreeButtonMouse.Modifier = (bool*)&ImGui.GetIO().Handle->KeyAlt;
             }
         }
@@ -246,6 +361,27 @@ public unsafe class NodeEditorOracleTests
 
         public override void EndStaticAttribute() => ImNodes.EndStaticAttribute();
 
+        public override void PushAttributeFlag(AttributeFlags flag) => ImNodes.PushAttributeFlag((ImNodesAttributeFlags)(int)flag);
+
+        public override void PopAttributeFlag() => ImNodes.PopAttributeFlag();
+
+        public override void Link(int id, int start, int end) => ImNodes.Link(id, start, end);
+
+        public override void MiniMap(float fraction, MiniMapLocation location) =>
+            ImNodes.MiniMap(fraction, (ImNodesMiniMapLocation)(int)location, _hover);
+
+        public override bool LinkCreated(out int start, out int end)
+        {
+            start = end = 0;
+            return ImNodes.IsLinkCreated(ref start, ref end);
+        }
+
+        public override bool LinkDestroyed(out int id)
+        {
+            id = 0;
+            return ImNodes.IsLinkDestroyed(ref id);
+        }
+
         public override string State()
         {
             var s = new StringBuilder();
@@ -267,6 +403,23 @@ public unsafe class NodeEditorOracleTests
                 if (Shown[sceneNode.Id])
                     s.Append(", #").Append(sceneNode.Id).Append(' ').Append(Bits(ImNodes.GetNodeGridSpacePos(sceneNode.Id)));
             }
+            int link = 0, started = 0, dropped = 0, droppedOwn = 0, sn = 0, sa = 0, en = 0, ea = 0, destroyed = 0;
+            bool snap = false;
+            bool isHovered = ImNodes.IsLinkHovered(ref link);
+            int nl = ImNodes.NumSelectedLinks();
+            var links = new int[nl];
+            if (nl > 0)
+            {
+                fixed (int* p = links) ImNodes.GetSelectedLinks(p);
+            }
+            bool isStarted = ImNodes.IsLinkStarted(ref started);
+            bool isDropped = ImNodes.IsLinkDropped(ref dropped, true);
+            bool isDroppedOwn = ImNodes.IsLinkDropped(ref droppedOwn, false);
+            bool isCreated = ImNodes.IsLinkCreated(ref sn, ref sa, ref en, ref ea, ref snap);
+            bool isDestroyed = ImNodes.IsLinkDestroyed(ref destroyed);
+            AppendLinks(s, isHovered ? link : -1, links, isStarted ? started : -1, isDropped ? dropped : -1,
+                isDroppedOwn ? droppedOwn : -1, isCreated ? $"{sn}.{sa}>{en}.{ea}{(snap ? " snap" : "")}" : "-",
+                isDestroyed ? destroyed : -1);
             return s.ToString();
         }
 
@@ -287,18 +440,29 @@ public unsafe class NodeEditorOracleTests
         private readonly NodesContext _nodes;
         private readonly EditorContext _editor;
 
+        // Cached, so passing it allocates nothing.
+        private static readonly MiniMapNodeHoveringCallback s_hover = (id, side) => ((PortSide)side!).MiniMapHovers |= 1 << id;
+
         public PortSide(Variant variant)
         {
+            Variant = variant;
+            ResetCables();
             Gui = HeadlessImGui.Create(Display);
             _nodes = NodeEditor.CreateContext();
             NodeEditor.SetCurrentContext(_nodes);
             _editor = NodeEditor.EditorContextCreate();
             NodeEditor.EditorContextSet(_editor);
+            NodeEditor.GetIO().LinkDetachWithModifierClick = ModifierKey.Ctrl;
             if (variant == Variant.Snapping)
             {
                 var style = NodeEditor.GetStyle();
                 style.Flags = NodesStyleFlags.GridLines | NodesStyleFlags.GridLinesPrimary | NodesStyleFlags.GridSnapping;
                 style.PinOffset = 3f;
+                style.LinkThickness = 2.5f;
+                style.LinkLineSegmentsPerLength = 0.05f;
+                style.LinkHoverDistance = 8f;
+                style.MiniMapPadding = new Vector2(6f, 5f);
+                style.MiniMapOffset = new Vector2(10f, 6f);
                 NodeEditor.GetIO().EmulateThreeButtonMouse = ModifierKey.Alt;
             }
         }
@@ -340,6 +504,19 @@ public unsafe class NodeEditorOracleTests
 
         public override void EndStaticAttribute() => NodeEditor.EndStaticAttribute();
 
+        public override void PushAttributeFlag(AttributeFlags flag) => NodeEditor.PushAttributeFlag(flag);
+
+        public override void PopAttributeFlag() => NodeEditor.PopAttributeFlag();
+
+        public override void Link(int id, int start, int end) => NodeEditor.Link(id, start, end);
+
+        public override void MiniMap(float fraction, MiniMapLocation location) =>
+            NodeEditor.MiniMap(fraction, location, s_hover, this);
+
+        public override bool LinkCreated(out int start, out int end) => NodeEditor.IsLinkCreated(out start, out end);
+
+        public override bool LinkDestroyed(out int id) => NodeEditor.IsLinkDestroyed(out id);
+
         public override string State()
         {
             var s = new StringBuilder();
@@ -355,7 +532,45 @@ public unsafe class NodeEditorOracleTests
                 if (Shown[sceneNode.Id])
                     s.Append(", #").Append(sceneNode.Id).Append(' ').Append(Bits(NodeEditor.GetNodeGridSpacePos(sceneNode.Id)));
             }
+            var links = new int[NodeEditor.NumSelectedLinks()];
+            NodeEditor.GetSelectedLinks(links);
+            bool isCreated = NodeEditor.IsLinkCreated(out int sn, out int sa, out int en, out int ea, out bool snap);
+            AppendLinks(s, NodeEditor.IsLinkHovered(out int link) ? link : -1, links,
+                NodeEditor.IsLinkStarted(out int started) ? started : -1,
+                NodeEditor.IsLinkDropped(out int dropped, true) ? dropped : -1,
+                NodeEditor.IsLinkDropped(out int droppedOwn, false) ? droppedOwn : -1,
+                isCreated ? $"{sn}.{sa}>{en}.{ea}{(snap ? " snap" : "")}" : "-",
+                NodeEditor.IsLinkDestroyed(out int destroyed) ? destroyed : -1);
             return s.ToString();
+        }
+
+        /// <summary>A point of a link's curve as the port computes it, from
+        /// its output's pin (t = 0) to its input's (t = 1).</summary>
+        public Vector2 CurvePoint(int outAttr, int inAttr, float t)
+        {
+            MakeCurrent();
+            var pins = NodeEditor.Editor.Pins;
+            var start = pins.Pool[ObjectPools.Find(pins, outAttr)];
+            var end = pins.Pool[ObjectPools.Find(pins, inAttr)];
+            var cb = NodeEditor.GetCubicBezier(start.Pos, end.Pos, start.Type, NodeEditor.GetStyle().LinkLineSegmentsPerLength);
+            return NodeEditor.EvalCubicBezier(t, cb.P0, cb.P1, cb.P2, cb.P3);
+        }
+
+        /// <summary>The minimap's rectangle, as the last frame laid it out.</summary>
+        public (Vector2 Min, Vector2 Max) MiniMapRect()
+        {
+            MakeCurrent();
+            Rect r = NodeEditor.Editor.MiniMapRectScreenSpace;
+            return (r.Min, r.Max);
+        }
+
+        /// <summary>The centre of a node's rectangle in the minimap.</summary>
+        public Vector2 MiniMapNodeCenter(int id)
+        {
+            MakeCurrent();
+            var editor = NodeEditor.Editor;
+            Rect r = NodeEditor.ScreenSpaceToMiniMapSpace(editor, editor.Nodes.Pool[ObjectPools.Find(editor.Nodes, id)].Rect);
+            return r.GetCenter();
         }
 
         /// <summary>A node's rectangle on screen, as the last frame left it.</summary>
@@ -389,6 +604,27 @@ public unsafe class NodeEditorOracleTests
             NodeEditor.SetCurrentContext(null);
             ImGui.DestroyContext(Gui);
         }
+    }
+
+    /// <summary>The link half of a side's state: the hovered link, the
+    /// selected links, this frame's link events and minimap hovers, and the
+    /// links the side keeps.</summary>
+    private static void AppendLinks(
+        StringBuilder s, int hovered, int[] selected, int started, int dropped, int droppedOwn, string created, int destroyed)
+    {
+        s.Append(", link ").Append(hovered).Append(", links [").Append(string.Join(' ', selected)).Append(']');
+        s.Append(", started ").Append(started).Append(", dropped ").Append(dropped).Append('/').Append(droppedOwn);
+        s.Append(", created ").Append(created).Append(", destroyed ").Append(destroyed);
+    }
+
+    /// <summary>The minimap hovers and the links a side keeps.</summary>
+    private static string Kept(Side side)
+    {
+        var s = new StringBuilder(", minimap [");
+        s.Append(string.Join(' ', Enumerable.Range(0, 8).Where(id => (side.MiniMapHovers & (1 << id)) != 0)));
+        s.Append("], cables [");
+        s.Append(string.Join(' ', side.Cables.Take(side.CableCount).Select(c => $"{c.Id}:{c.Start}>{c.End}")));
+        return s.Append(']').ToString();
     }
 
     /// <summary>A vector with its exact bits, so a difference in the last
@@ -540,10 +776,79 @@ public unsafe class NodeEditorOracleTests
         yield return (8, 2, p => new Input(empty = Empty(p)));
         yield return (8, 2, p => new Input(empty, Left: true));
         yield return (8, 3, p => new Input(empty));
-        // 9: over node 3's pins, drawn in its own colours.
+        // 9: over node 3's pins, drawn in its own colours (its input's link
+        // is hovered with it).
         yield return (9, 3, p => new Input(p.PinPos(InAttr(3))));
         yield return (9, 3, p => new Input(p.PinPos(OutAttr(3))));
+        // 10: over link 1 (node 1 to node 3), a little off its middle.
+        Vector2 mid = default;
+        yield return (10, 3, p => new Input((mid = p.CurvePoint(OutAttr(1), InAttr(3), 0.5f)) + new Vector2(0, 3)));
+        // 11: a click there selects link 1 alone.
+        yield return (11, 2, p => new Input(mid + new Vector2(0, 3), Left: true));
+        yield return (11, 3, p => new Input(mid + new Vector2(0, 3)));
+        // 12: a box across link 1's middle, touching no node and neither end,
+        // selects it alone.
+        yield return (12, 2, p => new Input(mid + new Vector2(-20, 20)));
+        yield return (12, 2, p => new Input(mid + new Vector2(-20, 20), Left: true));
+        yield return (12, 2, p => new Input(mid, Left: true));
+        yield return (12, 2, p => new Input(mid + new Vector2(20, -20), Left: true));
+        yield return (12, 3, p => new Input(mid + new Vector2(20, -20)));
+        // 13: links made by dragging. From node 3's output to node 2's input,
+        // off it and back before the release (in the variant that input makes
+        // its link on snapping: made, destroyed and made again).
+        Vector2 src = default, dst = default;
+        yield return (13, 2, p => new Input(src = p.PinPos(OutAttr(3))));
+        yield return (13, 2, p => new Input(src, Left: true));
+        yield return (13, 2, p => new Input((src + (dst = p.PinPos(InAttr(2)))) / 2, Left: true));
+        yield return (13, 2, p => new Input(dst, Left: true));
+        yield return (13, 2, p => new Input(dst + new Vector2(-30, 25), Left: true));
+        yield return (13, 2, p => new Input(dst + new Vector2(1, 1), Left: true));
+        yield return (13, 2, p => new Input(dst + new Vector2(1, 1)));
+        // From node 1's input to node 5's output: made all the same, output
+        // first.
+        yield return (13, 2, p => new Input(src = p.PinPos(InAttr(1))));
+        yield return (13, 2, p => new Input(src, Left: true));
+        yield return (13, 2, p => new Input(dst = p.PinPos(OutAttr(5)), Left: true));
+        yield return (13, 2, p => new Input(dst));
+        // From node 2's input back to node 3's output: that link exists, so
+        // it doesn't snap and is dropped.
+        yield return (13, 2, p => new Input(src = p.PinPos(InAttr(2))));
+        yield return (13, 2, p => new Input(src, Left: true));
+        yield return (13, 2, p => new Input(dst = p.PinPos(OutAttr(3)), Left: true));
+        yield return (13, 2, p => new Input(dst));
+        // From node 5's input, which has link 3 (in the variant the drag
+        // detaches it), out of the canvas, so it auto-pans, and dropped on
+        // the minimap.
+        yield return (13, 2, p => new Input(src = p.PinPos(InAttr(5))));
+        yield return (13, 2, p => new Input(src, Left: true));
+        yield return (13, 3, p => new Input(new Vector2(6, src.Y), Left: true));
+        yield return (13, 2, p => new Input(dst = Center(p.MiniMapRect()), Left: true));
+        yield return (13, 2, p => new Input(dst));
+        // 14: Ctrl and a press on node 2's input detach the link there (from
+        // node 3); dropped on empty canvas, it is gone.
+        yield return (14, 2, p => new Input(src = p.PinPos(InAttr(2)), Ctrl: true));
+        yield return (14, 2, p => new Input(src, Left: true, Ctrl: true));
+        yield return (14, 2, p => new Input(dst = Empty(p), Left: true));
+        yield return (14, 2, p => new Input(dst));
+        // Ctrl and a press three quarters along link 1 detach its nearer end,
+        // node 3's input; dropped back on it, the link is made again.
+        yield return (14, 2, p => new Input(src = p.CurvePoint(OutAttr(1), InAttr(3), 0.75f), Ctrl: true));
+        yield return (14, 2, p => new Input(src, Left: true, Ctrl: true));
+        yield return (14, 2, p => new Input(dst = p.PinPos(InAttr(3)), Left: true));
+        yield return (14, 2, p => new Input(dst));
+        // 15: the minimap: over its edge, then over node 3 in it (the hover
+        // callback names it); a press there centres the canvas on it, and a
+        // drag inside goes on panning.
+        yield return (15, 3, p => new Input(p.MiniMapRect().Min + new Vector2(2, 2)));
+        Vector2 inMap = default;
+        yield return (15, 3, p => new Input(inMap = p.MiniMapNodeCenter(3)));
+        yield return (15, 2, p => new Input(inMap, Left: true));
+        yield return (15, 2, p => new Input(inMap + new Vector2(8, 4), Left: true));
+        yield return (15, 3, p => new Input(inMap + new Vector2(8, 4)));
+        yield return (15, 3, p => new Input(Empty(p)));
     }
+
+    private static Vector2 Center((Vector2 Min, Vector2 Max) r) => (r.Min + r.Max) / 2;
 
     [Theory]
     [InlineData(Variant.Defaults)]
@@ -561,10 +866,10 @@ public unsafe class NodeEditorOracleTests
             {
                 native.Frame(step, phase);
                 var nativeDraw = DrawData();
-                string nativeState = native.State();
+                string nativeState = native.State() + Kept(native);
                 port.Frame(step, phase);
                 var portDraw = DrawData();
-                string portState = port.State();
+                string portState = port.State() + Kept(port);
 
                 string? diff = FirstDifference(nativeDraw, portDraw);
                 Assert.True(diff is null, $"frame {frame} (phase {phase}, mouse {step}): {diff}");
@@ -576,7 +881,8 @@ public unsafe class NodeEditorOracleTests
 
         // The script did what it says, so the comparison covered it.
         string all = string.Join('\n', seen);
-        bool Saw(int phase, string text) => seen.Any(s => s.StartsWith($"{phase}|", StringComparison.Ordinal) && s.Contains(text, StringComparison.Ordinal));
+        bool Saw(int phase, params string[] texts) => seen.Any(s =>
+            s.StartsWith($"{phase}|", StringComparison.Ordinal) && texts.All(t => s.Contains(t, StringComparison.Ordinal)));
         Assert.True(Saw(1, "node 1, pin -1"), "node 1 hovered\n" + all);
         Assert.True(Saw(1, "node -1, pin 21"), "node 2's input pin hovered\n" + all);
         Assert.True(Saw(1, "node 2, pin -1"), "node 1's covered pin left to node 2\n" + all);
@@ -586,20 +892,42 @@ public unsafe class NodeEditorOracleTests
         Assert.True(Saw(7, "active 12"), "node 1's button held\n" + all);
         Assert.True(Saw(8, "selected []"), "the selection cleared\n" + all);
         Assert.True(Saw(9, "pin 31") && Saw(9, "pin 33"), "node 3's pins hovered\n" + all);
+        // Links: hover, click and box selection, made, dropped, detached.
+        bool snapping = variant == Variant.Snapping;
+        Assert.True(Saw(4, "links [1 2]"), "links 1 and 2 box-selected with node 3, by their ends\n" + all);
+        Assert.True(Saw(5, "selected [3 2]", ", links []"), "the press on node 2 cleared the links\n" + all);
+        Assert.True(Saw(9, "pin 31, active -1, ", ", link 1, "), "link 1 hovered with its pin\n" + all);
+        Assert.True(Saw(10, "node -1, pin -1, ", ", link 1, "), "link 1 hovered by its middle\n" + all);
+        Assert.True(Saw(11, "selected []", ", link 1, links [1]"), "link 1 selected by a click\n" + all);
+        Assert.True(Saw(12, ", links []") && Saw(12, "selected []", ", link -1, links [1]"), "link 1 box-selected alone\n" + all);
+        Assert.True(Saw(13, "started 33"), "a link started at node 3's output\n" + all);
+        Assert.True(Saw(13, "created 3.33>2.21" + (snapping ? " snap" : ",")), "node 3 to node 2 made\n" + all);
+        Assert.True(Saw(13, "created 5.53>1.11,"), "node 5 to node 1 made from the input\n" + all);
+        Assert.True(Saw(13, "dropped 21/21"), "the duplicate dropped\n" + all);
+        Assert.True(snapping ? Saw(13, "destroyed 4,") && Saw(13, "destroyed 3,") && Saw(13, "dropped 23/-1")
+                             : Saw(13, "dropped 51/51"), "the drag from node 5's input dropped on the minimap\n" + all);
+        Assert.True(Saw(14, $"destroyed {(snapping ? 5 : 4)},") && Saw(14, "dropped 33/-1"), "detached with Ctrl at a pin\n" + all);
+        Assert.True(Saw(14, "destroyed 1,") && Saw(14, "created 1.13>3.31,"), "detached with Ctrl along link 1, and made again\n" + all);
+        Assert.True(seen.Any(s => s.StartsWith("15|", StringComparison.Ordinal) &&
+                                  s.Split(", minimap [")[1].Split(']')[0].Split(' ').Contains("3")), "node 3 hovered in the minimap\n" + all);
         // Positions and panning moved as the drags and pans say (bits aside).
         string Pan(int phase) => seen.Last(s => s.StartsWith($"{phase}|", StringComparison.Ordinal)).Split(", pan ")[1].Split(", selected")[0];
         Assert.NotEqual(Pan(2), Pan(3));
         Assert.NotEqual(Pan(5), Pan(6)); // auto-pan, while node 4 was dragged out
+        Assert.NotEqual(Pan(12), Pan(13)); // auto-pan, while a link was dragged out
+        Assert.NotEqual(Pan(14), Pan(15)); // the minimap's press
     }
 
     /// <summary>
     /// Once warm, a frame of the port allocates nothing on the managed heap
     /// (the plan's rule for the port, as ImGui's own frames): the script runs
-    /// twice, and the second time round, with every pool, list and map
-    /// already grown, the frames themselves add no bytes. Node 4 leaves and
-    /// node 5 comes in the first pass and the other way round in the second,
-    /// so freed slots are reused too. The mouse is worked out outside the
-    /// measured frame (that uses LINQ).
+    /// three times, and the third time round, with every pool, list and map
+    /// already grown, the frames themselves add no bytes. Each pass starts
+    /// from the scene's first links again; nodes come and go, and links are
+    /// made and destroyed, so freed slots are reused too. Two passes warm it:
+    /// the second's first frame still grows the link pool, since the links
+    /// the first pass made hold their slots until that frame ends. The mouse
+    /// is worked out outside the measured frame (that uses LINQ).
     /// </summary>
     [Theory]
     [InlineData(Variant.Defaults)]
@@ -609,8 +937,10 @@ public unsafe class NodeEditorOracleTests
         using var port = new PortSide(variant);
         long warm = 0;
         int frames = 0;
-        for (int pass = 0; pass < 2; pass++)
+        var where = new List<string>();
+        for (int pass = 0; pass < 3; pass++)
         {
+            port.ResetCables();
             foreach (var (phase, count, input) in Script(variant))
             {
                 var step = input(port);
@@ -619,15 +949,16 @@ public unsafe class NodeEditorOracleTests
                     long before = GC.GetAllocatedBytesForCurrentThread();
                     port.Frame(step, phase);
                     long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-                    if (pass == 1)
+                    if (pass == 2)
                     {
                         warm += bytes;
+                        if (bytes != 0) where.Add($"frame {frames} (phase {phase}, mouse {step}): {bytes} B");
                         frames++;
                     }
                 }
             }
         }
-        Assert.True(frames > 80, $"the second pass ran {frames} frames");
-        Assert.Equal(0, warm);
+        Assert.True(frames > 80, $"the third pass ran {frames} frames");
+        Assert.True(warm == 0, $"{warm} B in warm frames:\n" + string.Join('\n', where));
     }
 }
