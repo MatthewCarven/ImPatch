@@ -1,0 +1,473 @@
+// Ported from imnodes (commit b2ec254): the canvas, node and attribute API,
+// imnodes.cpp "[SECTION] API implementation" (BeginNodeEditor to
+// EndStaticAttribute). imnodes is MIT-licensed, Copyright (c) 2019 Johann
+// Muszynski: see LICENSE-imnodes.md beside this file.
+
+using System.Numerics;
+using Hexa.NET.ImGui;
+
+namespace CSharpSynthRack.Nodes;
+
+public static unsafe partial class NodeEditor
+{
+    // [SECTION] the canvas
+
+    /// <summary>
+    /// Begins the canvas: an ImGui child window filling the space left in the
+    /// current window, with the grid drawn and this frame's mouse state read.
+    /// Submit nodes between this and <see cref="EndNodeEditor"/>.
+    /// </summary>
+    /// <remarks>As in imnodes, it pushes ImGui's frame padding to (1, 1) and
+    /// window padding to (0, 0) until <see cref="EndNodeEditor"/>, so ImGui
+    /// windows begun inside the canvas get no padding.</remarks>
+    public static void BeginNodeEditor()
+    {
+        NodesContext g = G;
+        Check.Assert(g.CurrentScope == Scope.None, "BeginNodeEditor inside another BeginNodeEditor");
+        g.CurrentScope = Scope.Editor;
+
+        // Reset state from previous pass
+
+        EditorContext editor = Editor;
+        editor.AutoPanningDelta = new Vector2(0, 0);
+        editor.GridContentBounds = new Rect(float.MaxValue, float.MaxValue, -float.MaxValue, -float.MaxValue);
+        editor.MiniMapEnabled = false;
+        ObjectPools.Reset(editor.Nodes);
+        ObjectPools.Reset(editor.Pins);
+        ObjectPools.Reset(editor.Links);
+
+        g.HoveredNodeIdx = -1;
+        g.HoveredLinkIdx = -1;
+        g.HoveredPinIdx = -1;
+        g.DeletedLinkIdx = -1;
+        g.SnapLinkIdx = -1;
+
+        g.NodeIndicesOverlappingWithMouse.Clear();
+
+        g.UIState = UIState.None;
+
+        ImGuiIOPtr io = ImGui.GetIO();
+        g.MousePos = io.MousePos;
+        g.LeftMouseClicked = ImGui.IsMouseClicked(ImGuiMouseButton.Left);
+        g.LeftMouseReleased = ImGui.IsMouseReleased(ImGuiMouseButton.Left);
+        g.LeftMouseDragging = ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0.0f);
+        g.AltMouseClicked =
+            (NodesIO.IsHeld(g.Io.EmulateThreeButtonMouse, io) && g.LeftMouseClicked) ||
+            ImGui.IsMouseClicked(g.Io.AltMouseButton);
+        g.AltMouseDragging =
+            (g.LeftMouseDragging && NodesIO.IsHeld(g.Io.EmulateThreeButtonMouse, io)) ||
+            ImGui.IsMouseDragging(g.Io.AltMouseButton, 0.0f);
+        g.AltMouseScrollDelta = io.MouseWheel;
+        g.MultipleSelectModifier =
+            g.Io.MultipleSelectModifier != ModifierKey.None
+                ? NodesIO.IsHeld(g.Io.MultipleSelectModifier, io)
+                : io.KeyCtrl;
+
+        g.ActiveAttribute = false;
+
+        ImGui.BeginGroup();
+        {
+            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(1f, 1f));
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(0f, 0f));
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, g.Style.Colors[(int)NodesCol.GridBackground]);
+            // imnodes' BeginChild(id, size, true, flags): the bool is the border.
+            fixed (byte* id = "scrolling_region"u8)
+            {
+                ImGui.BeginChild(
+                    id,
+                    new Vector2(0f, 0f),
+                    ImGuiChildFlags.Borders,
+                    ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoMove |
+                        ImGuiWindowFlags.NoScrollWithMouse);
+            }
+            g.CanvasOriginScreenSpace = ImGui.GetCursorScreenPos();
+
+            // NOTE: we have to fetch the canvas draw list *after* we call
+            // BeginChild(), otherwise the ImGui UI elements are going to be
+            // rendered into the parent window draw list.
+            DrawListSet(ImGui.GetWindowDrawList());
+
+            {
+                Vector2 canvasSize = ImGui.GetWindowSize();
+                g.CanvasRectScreenSpace = new Rect(
+                    EditorSpaceToScreenSpace(new Vector2(0f, 0f)), EditorSpaceToScreenSpace(canvasSize));
+
+                if ((g.Style.Flags & NodesStyleFlags.GridLines) != 0)
+                {
+                    DrawGrid(editor, canvasSize);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Ends the canvas: works out what the mouse is over, draws the nodes and
+    /// pins, handles this frame's press, drag and pan, stacks the nodes in
+    /// depth order and ends the child window. The queries
+    /// (<see cref="IsNodeHovered"/> and the rest) read what this found.
+    /// </summary>
+    public static void EndNodeEditor()
+    {
+        NodesContext g = G;
+        Check.Assert(g.CurrentScope == Scope.Editor, "EndNodeEditor without BeginNodeEditor (or inside a node)");
+        g.CurrentScope = Scope.None;
+
+        EditorContext editor = Editor;
+
+        bool noGridContent = editor.GridContentBounds.IsInverted();
+        if (noGridContent)
+        {
+            editor.GridContentBounds = ScreenSpaceToGridSpace(editor, g.CanvasRectScreenSpace);
+        }
+
+        // Detect ImGui interaction first, because it blocks interaction with the rest of the UI
+
+        if (g.LeftMouseClicked && ImGui.IsAnyItemActive())
+        {
+            editor.ClickInteraction.Type = ClickInteractionType.ImGuiItem;
+        }
+
+        // Detect which UI element is being hovered over. Detection is done in a hierarchical fashion,
+        // because a UI element being hovered excludes any other as being hovered over.
+
+        // Don't do hovering detection for nodes/links/pins when interacting with the mini-map, since
+        // its an *overlay* with its own interaction behavior and must have precedence during mouse
+        // interaction.
+
+        if ((editor.ClickInteraction.Type == ClickInteractionType.None ||
+             editor.ClickInteraction.Type == ClickInteractionType.LinkCreation) &&
+            MouseInCanvas() && !IsMiniMapHovered())
+        {
+            // Pins needs some special care. We need to check the depth stack to see which pins are
+            // being occluded by other nodes.
+            ResolveOccludedPins(editor, g.OccludedPinIndices);
+
+            g.HoveredPinIdx = ResolveHoveredPin(editor.Pins, g.OccludedPinIndices);
+
+            if (g.HoveredPinIdx == -1)
+            {
+                // Resolve which node is actually on top and being hovered using the depth stack.
+                g.HoveredNodeIdx = ResolveHoveredNode(editor.NodeDepthOrder);
+            }
+
+            // We don't check for hovered pins here, because if we want to detach a link by clicking and
+            // dragging, we need to have both a link and pin hovered.
+            if (g.HoveredNodeIdx == -1)
+            {
+                g.HoveredLinkIdx = ResolveHoveredLink(editor.Links, editor.Pins);
+            }
+        }
+
+        for (int nodeIdx = 0; nodeIdx < editor.Nodes.Pool.Count; ++nodeIdx)
+        {
+            if (editor.Nodes.InUse[nodeIdx])
+            {
+                DrawListActivateNodeBackground(nodeIdx);
+                DrawNode(editor, nodeIdx);
+            }
+        }
+
+        // In order to render the links underneath the nodes, we want to first select the bottom draw
+        // channel.
+        g.CanvasDrawList.ChannelsSetCurrent(0);
+
+        // N1.3: DrawLink for each link in use. None is until Link is ported.
+        AssertNoLinks(editor.Links);
+
+        // Render the click interaction UI elements (partial links, box selector) on top of everything
+        // else.
+
+        DrawListAppendClickInteractionChannel();
+        DrawListActivateClickInteractionChannel();
+
+        if (IsMiniMapActive())
+        {
+            // N1.3: CalcMiniMapLayout and MiniMapUpdate. MiniMap isn't
+            // ported yet, so the minimap is never active.
+        }
+
+        // Handle node graph interaction
+
+        if (!IsMiniMapHovered())
+        {
+            if (g.LeftMouseClicked && g.HoveredLinkIdx != -1)
+            {
+                // N1.3: BeginLinkInteraction. No link is hovered until
+                // links are ported.
+                Check.Assert(false, "links are not ported yet (plan step N1.3)");
+            }
+
+            else if (g.LeftMouseClicked && g.HoveredPinIdx != -1)
+            {
+                BeginLinkCreation(editor, g.HoveredPinIdx);
+            }
+
+            else if (g.LeftMouseClicked && g.HoveredNodeIdx != -1)
+            {
+                BeginNodeSelection(editor, g.HoveredNodeIdx);
+            }
+
+            else if (
+                g.LeftMouseClicked || g.LeftMouseReleased ||
+                g.AltMouseClicked || g.AltMouseScrollDelta != 0f)
+            {
+                BeginCanvasInteraction(editor);
+            }
+
+            bool shouldAutoPan =
+                editor.ClickInteraction.Type == ClickInteractionType.BoxSelection ||
+                editor.ClickInteraction.Type == ClickInteractionType.LinkCreation ||
+                editor.ClickInteraction.Type == ClickInteractionType.Node;
+            if (shouldAutoPan && !MouseInCanvas())
+            {
+                Vector2 mouse = ImGui.GetMousePos();
+                Vector2 center = g.CanvasRectScreenSpace.GetCenter();
+                Vector2 direction = center - mouse;
+                direction = direction * InvLength(direction, 0.0f);
+
+                editor.AutoPanningDelta =
+                    direction * ImGui.GetIO().DeltaTime * g.Io.AutoPanningSpeed;
+                editor.Panning += editor.AutoPanningDelta;
+            }
+        }
+        ClickInteractionUpdate(editor);
+
+        // At this point, draw commands have been issued for all nodes (and pins). Update the node pool
+        // to detect unused node slots and remove those indices from the depth stack before sorting the
+        // node draw commands by depth.
+        ObjectPools.UpdateNodes(editor);
+        ObjectPools.Update(editor.Pins);
+
+        DrawListSortChannelsByDepth(editor.NodeDepthOrder);
+
+        // After the links have been rendered, the link pool can be updated as well.
+        ObjectPools.Update(editor.Links);
+
+        // Finally, merge the draw channels
+        g.CanvasDrawList.ChannelsMerge();
+
+        // pop style
+        ImGui.EndChild();      // end scrolling region
+        ImGui.PopStyleColor(); // pop child window background color
+        ImGui.PopStyleVar();   // pop window padding
+        ImGui.PopStyleVar();   // pop frame padding
+        ImGui.EndGroup();
+    }
+
+    /// <summary>Whether the mouse is over the canvas (and the canvas is
+    /// hovered or focused). Call between <see cref="BeginNodeEditor"/> and
+    /// <see cref="EndNodeEditor"/>, as imnodes' <c>IsEditorHovered</c> needs
+    /// the canvas window current.</summary>
+    public static bool IsEditorHovered() => MouseInCanvas();
+
+    // [SECTION] the minimap, N1.3
+
+    /// <summary>imnodes' <c>IsMiniMapActive</c>. Only <c>MiniMap</c> turns it
+    /// on, and that is N1.3's.</summary>
+    private static bool IsMiniMapActive()
+    {
+        EditorContext editor = Editor;
+        return editor.MiniMapEnabled && editor.MiniMapSizeFraction > 0.0f;
+    }
+
+    private static bool IsMiniMapHovered()
+    {
+        EditorContext editor = Editor;
+        return IsMiniMapActive() &&
+               ImGui.IsMouseHoveringRect(editor.MiniMapRectScreenSpace.Min, editor.MiniMapRectScreenSpace.Max);
+    }
+
+    // [SECTION] nodes
+
+    /// <summary>
+    /// Begins a node: its ImGui content follows, from its title bar's origin,
+    /// until <see cref="EndNode"/>. The node is made the first time its id is
+    /// seen, on top of the others, and is forgotten after a frame that doesn't
+    /// submit it.
+    /// </summary>
+    public static void BeginNode(int nodeId)
+    {
+        NodesContext g = G;
+        // Remember to call BeginNodeEditor before calling BeginNode
+        Check.Assert(g.CurrentScope == Scope.Editor, "BeginNode outside BeginNodeEditor (or inside another node)");
+        g.CurrentScope = Scope.Node;
+
+        EditorContext editor = Editor;
+
+        int nodeIdx = ObjectPools.FindOrCreateNodeIndex(editor, nodeId);
+        g.CurrentNodeIdx = nodeIdx;
+
+        NodeData node = editor.Nodes.Pool[nodeIdx];
+        uint[] colors = g.Style.Colors;
+        node.ColorStyle.Background = colors[(int)NodesCol.NodeBackground];
+        node.ColorStyle.BackgroundHovered = colors[(int)NodesCol.NodeBackgroundHovered];
+        node.ColorStyle.BackgroundSelected = colors[(int)NodesCol.NodeBackgroundSelected];
+        node.ColorStyle.Outline = colors[(int)NodesCol.NodeOutline];
+        node.ColorStyle.Titlebar = colors[(int)NodesCol.TitleBar];
+        node.ColorStyle.TitlebarHovered = colors[(int)NodesCol.TitleBarHovered];
+        node.ColorStyle.TitlebarSelected = colors[(int)NodesCol.TitleBarSelected];
+        node.LayoutStyle.CornerRounding = g.Style.NodeCornerRounding;
+        node.LayoutStyle.Padding = g.Style.NodePadding;
+        node.LayoutStyle.BorderThickness = g.Style.NodeBorderThickness;
+
+        // ImGui::SetCursorPos sets the cursor position, local to the current widget
+        // (in this case, the child object started in BeginNodeEditor). Use
+        // ImGui::SetCursorScreenPos to set the screen space coordinates directly.
+        ImGui.SetCursorPos(GridSpaceToEditorSpace(editor, GetNodeTitleBarOrigin(node)));
+
+        DrawListAddNode(nodeIdx);
+        DrawListActivateCurrentNodeForeground();
+
+        ImGui.PushID(node.Id);
+        ImGui.BeginGroup();
+    }
+
+    /// <summary>Ends the node: its rectangle is its content's, padded.</summary>
+    public static void EndNode()
+    {
+        NodesContext g = G;
+        Check.Assert(g.CurrentScope == Scope.Node, "EndNode without BeginNode (or inside an attribute)");
+        g.CurrentScope = Scope.Editor;
+
+        EditorContext editor = Editor;
+
+        // The node's rectangle depends on the ImGui UI group size.
+        ImGui.EndGroup();
+        ImGui.PopID();
+
+        NodeData node = editor.Nodes.Pool[g.CurrentNodeIdx];
+        node.Rect = GetItemRect();
+        node.Rect.Expand(node.LayoutStyle.Padding);
+
+        editor.GridContentBounds.Add(node.Origin);
+        editor.GridContentBounds.Add(node.Origin + node.Rect.GetSize());
+
+        if (node.Rect.Contains(g.MousePos))
+        {
+            g.NodeIndicesOverlappingWithMouse.Add(g.CurrentNodeIdx);
+        }
+    }
+
+    /// <summary>Begins the node's title bar. Call first in a node.</summary>
+    public static void BeginNodeTitleBar()
+    {
+        Check.Assert(G.CurrentScope == Scope.Node, "BeginNodeTitleBar outside a node");
+        ImGui.BeginGroup();
+    }
+
+    /// <summary>Ends the title bar: the node's content continues below it.</summary>
+    public static void EndNodeTitleBar()
+    {
+        NodesContext g = G;
+        Check.Assert(g.CurrentScope == Scope.Node, "EndNodeTitleBar outside a node");
+        ImGui.EndGroup();
+
+        EditorContext editor = Editor;
+        NodeData node = editor.Nodes.Pool[g.CurrentNodeIdx];
+        node.TitleBarContentRect = GetItemRect();
+
+        Rect titleRect = GetNodeTitleRect(node);
+        fixed (byte* titleBar = "title_bar"u8)
+        {
+            ImGuiP.ItemAdd(new ImRect(titleRect.Min, titleRect.Max), ImGui.GetID(titleBar));
+        }
+
+        ImGui.SetCursorPos(GridSpaceToEditorSpace(editor, GetNodeContentOrigin(node)));
+    }
+
+    // [SECTION] attributes
+
+    /// <summary>Begins an input attribute: its pin sits on the node's left
+    /// edge, level with the middle of its content.</summary>
+    public static void BeginInputAttribute(int id, PinShape shape = PinShape.CircleFilled) =>
+        BeginPinAttribute(id, AttributeType.Input, shape, G.CurrentNodeIdx);
+
+    public static void EndInputAttribute() => EndPinAttribute();
+
+    /// <summary>Begins an output attribute: its pin sits on the node's right
+    /// edge, level with the middle of its content.</summary>
+    public static void BeginOutputAttribute(int id, PinShape shape = PinShape.CircleFilled) =>
+        BeginPinAttribute(id, AttributeType.Output, shape, G.CurrentNodeIdx);
+
+    public static void EndOutputAttribute() => EndPinAttribute();
+
+    /// <summary>Begins an attribute with no pin.</summary>
+    public static void BeginStaticAttribute(int id)
+    {
+        NodesContext g = G;
+        // Make sure to call BeginNode() before calling BeginAttribute()
+        Check.Assert(g.CurrentScope == Scope.Node, "an attribute outside a node (or inside another attribute)");
+        g.CurrentScope = Scope.Attribute;
+
+        g.CurrentAttributeId = id;
+
+        ImGui.BeginGroup();
+        ImGui.PushID(id);
+    }
+
+    public static void EndStaticAttribute()
+    {
+        NodesContext g = G;
+        // Make sure to call BeginNode() before calling BeginAttribute()
+        Check.Assert(g.CurrentScope == Scope.Attribute, "EndStaticAttribute without BeginStaticAttribute");
+        g.CurrentScope = Scope.Node;
+
+        ImGui.PopID();
+        ImGui.EndGroup();
+
+        if (ImGui.IsItemActive())
+        {
+            g.ActiveAttribute = true;
+            g.ActiveAttributeId = g.CurrentAttributeId;
+        }
+    }
+
+    private static void BeginPinAttribute(int id, AttributeType type, PinShape shape, int nodeIdx)
+    {
+        NodesContext g = G;
+        // Make sure to call BeginNode() before calling
+        // BeginAttribute()
+        Check.Assert(g.CurrentScope == Scope.Node, "an attribute outside a node (or inside another attribute)");
+        g.CurrentScope = Scope.Attribute;
+
+        ImGui.BeginGroup();
+        ImGui.PushID(id);
+
+        EditorContext editor = Editor;
+
+        g.CurrentAttributeId = id;
+
+        int pinIdx = ObjectPools.FindOrCreateIndex(editor.Pins, id);
+        g.CurrentPinIdx = pinIdx;
+        PinData pin = editor.Pins.Pool[pinIdx];
+        pin.Id = id;
+        pin.ParentNodeIdx = nodeIdx;
+        pin.Type = type;
+        pin.Shape = shape;
+        pin.Flags = g.CurrentAttributeFlags;
+        pin.ColorStyle.Background = g.Style.Colors[(int)NodesCol.Pin];
+        pin.ColorStyle.Hovered = g.Style.Colors[(int)NodesCol.PinHovered];
+    }
+
+    private static void EndPinAttribute()
+    {
+        NodesContext g = G;
+        Check.Assert(g.CurrentScope == Scope.Attribute, "the end of an attribute that wasn't begun");
+        g.CurrentScope = Scope.Node;
+
+        ImGui.PopID();
+        ImGui.EndGroup();
+
+        if (ImGui.IsItemActive())
+        {
+            g.ActiveAttribute = true;
+            g.ActiveAttributeId = g.CurrentAttributeId;
+        }
+
+        EditorContext editor = Editor;
+        PinData pin = editor.Pins.Pool[g.CurrentPinIdx];
+        NodeData node = editor.Nodes.Pool[g.CurrentNodeIdx];
+        pin.AttributeRect = GetItemRect();
+        node.PinIndices.Add(g.CurrentPinIdx);
+    }
+}

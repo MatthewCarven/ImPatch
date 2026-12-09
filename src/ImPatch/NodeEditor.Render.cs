@@ -1,0 +1,271 @@
+// Ported from imnodes (commit b2ec254): drawing the grid, the nodes and their
+// pins, imnodes.cpp "[SECTION] render helpers". imnodes is MIT-licensed,
+// Copyright (c) 2019 Johann Muszynski: see LICENSE-imnodes.md beside this
+// file.
+
+using System.Numerics;
+using Hexa.NET.ImGui;
+
+namespace CSharpSynthRack.Nodes;
+
+public static partial class NodeEditor
+{
+    private static Rect GetItemRect() => new(ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+
+    private static Vector2 GetNodeTitleBarOrigin(NodeData node) => node.Origin + node.LayoutStyle.Padding;
+
+    private static Vector2 GetNodeContentOrigin(NodeData node)
+    {
+        Vector2 titleBarHeight =
+            new(0f, node.TitleBarContentRect.GetHeight() + 2.0f * node.LayoutStyle.Padding.Y);
+        return node.Origin + titleBarHeight + node.LayoutStyle.Padding;
+    }
+
+    /// <summary>The title bar's rectangle: its content padded, as wide as the
+    /// node was when it last ended.</summary>
+    private static Rect GetNodeTitleRect(NodeData node)
+    {
+        Rect expandedTitleRect = node.TitleBarContentRect;
+        expandedTitleRect.Expand(node.LayoutStyle.Padding);
+
+        return new Rect(
+            expandedTitleRect.Min,
+            expandedTitleRect.Min + new Vector2(node.Rect.GetWidth(), 0f) +
+                new Vector2(0f, expandedTitleRect.GetHeight()));
+    }
+
+    private static void DrawGrid(EditorContext editor, Vector2 canvasSize)
+    {
+        NodesContext g = G;
+        Vector2 offset = editor.Panning;
+        uint lineColor = g.Style.Colors[(int)NodesCol.GridLine];
+        uint lineColorPrim = g.Style.Colors[(int)NodesCol.GridLinePrimary];
+        bool drawPrimary = (g.Style.Flags & NodesStyleFlags.GridLinesPrimary) != 0;
+
+        for (float x = FMod(offset.X, g.Style.GridSpacing); x < canvasSize.X; x += g.Style.GridSpacing)
+        {
+            g.CanvasDrawList.AddLine(
+                EditorSpaceToScreenSpace(new Vector2(x, 0.0f)),
+                EditorSpaceToScreenSpace(new Vector2(x, canvasSize.Y)),
+                offset.X - x == 0f && drawPrimary ? lineColorPrim : lineColor);
+        }
+
+        for (float y = FMod(offset.Y, g.Style.GridSpacing); y < canvasSize.Y; y += g.Style.GridSpacing)
+        {
+            g.CanvasDrawList.AddLine(
+                EditorSpaceToScreenSpace(new Vector2(0.0f, y)),
+                EditorSpaceToScreenSpace(new Vector2(canvasSize.X, y)),
+                offset.Y - y == 0f && drawPrimary ? lineColorPrim : lineColor);
+        }
+    }
+
+    private struct QuadOffsets
+    {
+        public Vector2 TopLeft, BottomLeft, BottomRight, TopRight;
+    }
+
+    private static QuadOffsets CalculateQuadOffsets(float sideLength)
+    {
+        float halfSide = 0.5f * sideLength;
+
+        QuadOffsets offset;
+
+        offset.TopLeft = new Vector2(-halfSide, halfSide);
+        offset.BottomLeft = new Vector2(-halfSide, -halfSide);
+        offset.BottomRight = new Vector2(halfSide, -halfSide);
+        offset.TopRight = new Vector2(halfSide, halfSide);
+
+        return offset;
+    }
+
+    private struct TriangleOffsets
+    {
+        public Vector2 TopLeft, BottomLeft, Right;
+    }
+
+    private static TriangleOffsets CalculateTriangleOffsets(float sideLength)
+    {
+        // Calculates the Vec2 offsets from an equilateral triangle's midpoint to
+        // its vertices. Here is how the left_offset and right_offset are
+        // calculated.
+        //
+        // For an equilateral triangle of side length s, the
+        // triangle's height, h, is h = s * sqrt(3) / 2.
+        //
+        // The length from the base to the midpoint is (1 / 3) * h. The length from
+        // the midpoint to the triangle vertex is (2 / 3) * h.
+        float sqrt3 = MathF.Sqrt(3.0f);
+        float leftOffset = -0.1666666666667f * sqrt3 * sideLength;
+        float rightOffset = 0.333333333333f * sqrt3 * sideLength;
+        float verticalOffset = 0.5f * sideLength;
+
+        TriangleOffsets offset;
+        offset.TopLeft = new Vector2(leftOffset, verticalOffset);
+        offset.BottomLeft = new Vector2(leftOffset, -verticalOffset);
+        offset.Right = new Vector2(rightOffset, 0f);
+
+        return offset;
+    }
+
+    private static void DrawPinShape(Vector2 pinPos, PinData pin, uint pinColor)
+    {
+        const int CircleNumSegments = 8;
+
+        NodesContext g = G;
+        ImDrawListPtr drawList = g.CanvasDrawList;
+        NodesStyle style = g.Style;
+        switch (pin.Shape)
+        {
+            case PinShape.Circle:
+            {
+                drawList.AddCircle(
+                    pinPos,
+                    style.PinCircleRadius,
+                    pinColor,
+                    CircleNumSegments,
+                    style.PinLineThickness);
+            }
+            break;
+            case PinShape.CircleFilled:
+            {
+                drawList.AddCircleFilled(pinPos, style.PinCircleRadius, pinColor, CircleNumSegments);
+            }
+            break;
+            case PinShape.Quad:
+            {
+                QuadOffsets offset = CalculateQuadOffsets(style.PinQuadSideLength);
+                drawList.AddQuad(
+                    pinPos + offset.TopLeft,
+                    pinPos + offset.BottomLeft,
+                    pinPos + offset.BottomRight,
+                    pinPos + offset.TopRight,
+                    pinColor,
+                    style.PinLineThickness);
+            }
+            break;
+            case PinShape.QuadFilled:
+            {
+                QuadOffsets offset = CalculateQuadOffsets(style.PinQuadSideLength);
+                drawList.AddQuadFilled(
+                    pinPos + offset.TopLeft,
+                    pinPos + offset.BottomLeft,
+                    pinPos + offset.BottomRight,
+                    pinPos + offset.TopRight,
+                    pinColor);
+            }
+            break;
+            case PinShape.Triangle:
+            {
+                TriangleOffsets offset = CalculateTriangleOffsets(style.PinTriangleSideLength);
+                drawList.AddTriangle(
+                    pinPos + offset.TopLeft,
+                    pinPos + offset.BottomLeft,
+                    pinPos + offset.Right,
+                    pinColor,
+                    // NOTE: for some weird reason, the line drawn by AddTriangle is
+                    // much thinner than the lines drawn by AddCircle or AddQuad.
+                    // Multiplying the line thickness by two seemed to solve the
+                    // problem at a few different thickness values.
+                    2f * style.PinLineThickness);
+            }
+            break;
+            case PinShape.TriangleFilled:
+            {
+                TriangleOffsets offset = CalculateTriangleOffsets(style.PinTriangleSideLength);
+                drawList.AddTriangleFilled(
+                    pinPos + offset.TopLeft,
+                    pinPos + offset.BottomLeft,
+                    pinPos + offset.Right,
+                    pinColor);
+            }
+            break;
+            default:
+                Check.Assert(false, "Invalid PinShape value!");
+                break;
+        }
+    }
+
+    private static void DrawPin(EditorContext editor, int pinIdx)
+    {
+        PinData pin = editor.Pins.Pool[pinIdx];
+        Rect parentNodeRect = editor.Nodes.Pool[pin.ParentNodeIdx].Rect;
+
+        pin.Pos = GetScreenSpacePinCoordinates(parentNodeRect, pin.AttributeRect, pin.Type);
+
+        uint pinColor = pin.ColorStyle.Background;
+
+        if (G.HoveredPinIdx == pinIdx)
+        {
+            pinColor = pin.ColorStyle.Hovered;
+        }
+
+        DrawPinShape(pin.Pos, pin, pinColor);
+    }
+
+    private static void DrawNode(EditorContext editor, int nodeIdx)
+    {
+        NodesContext g = G;
+        NodeData node = editor.Nodes.Pool[nodeIdx];
+        ImGui.SetCursorPos(node.Origin + editor.Panning);
+
+        bool nodeHovered =
+            g.HoveredNodeIdx == nodeIdx &&
+            editor.ClickInteraction.Type != ClickInteractionType.BoxSelection;
+
+        uint nodeBackground = node.ColorStyle.Background;
+        uint titlebarBackground = node.ColorStyle.Titlebar;
+
+        if (editor.SelectedNodeIndices.Contains(nodeIdx))
+        {
+            nodeBackground = node.ColorStyle.BackgroundSelected;
+            titlebarBackground = node.ColorStyle.TitlebarSelected;
+        }
+        else if (nodeHovered)
+        {
+            nodeBackground = node.ColorStyle.BackgroundHovered;
+            titlebarBackground = node.ColorStyle.TitlebarHovered;
+        }
+
+        ImDrawListPtr drawList = g.CanvasDrawList;
+        {
+            // node base
+            drawList.AddRectFilled(node.Rect.Min, node.Rect.Max, nodeBackground, node.LayoutStyle.CornerRounding);
+
+            // title bar:
+            if (node.TitleBarContentRect.GetHeight() > 0f)
+            {
+                Rect titleBarRect = GetNodeTitleRect(node);
+
+                drawList.AddRectFilled(
+                    titleBarRect.Min,
+                    titleBarRect.Max,
+                    titlebarBackground,
+                    node.LayoutStyle.CornerRounding,
+                    ImDrawFlags.RoundCornersTop);
+            }
+
+            if ((g.Style.Flags & NodesStyleFlags.NodeOutline) != 0)
+            {
+                drawList.AddRect(
+                    node.Rect.Min,
+                    node.Rect.Max,
+                    node.ColorStyle.Outline,
+                    node.LayoutStyle.CornerRounding,
+                    ImDrawFlags.RoundCornersAll,
+                    node.LayoutStyle.BorderThickness);
+            }
+        }
+
+        for (int i = 0; i < node.PinIndices.Count; ++i)
+        {
+            DrawPin(editor, node.PinIndices[i]);
+        }
+
+        if (nodeHovered)
+        {
+            g.HoveredNodeIdx = nodeIdx;
+        }
+    }
+
+    // N1.3: DrawLink.
+}

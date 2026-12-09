@@ -14,11 +14,15 @@ namespace CSharpSynthRack.Nodes;
 /// thread.
 /// </summary>
 /// <remarks>
-/// <para>Ported so far (plan step N1.1): contexts, editor contexts, the style
-/// and IO, the colour, style and attribute-flag stacks, node positions, the
-/// selection, and the per-frame queries. The canvas, nodes, attributes, links
-/// and minimap come in steps N1.2 and N1.3. The INI save and load are not
-/// ported: the app keeps node positions in the patch file.</para>
+/// <para>Ported so far: contexts, editor contexts, the style and IO, the
+/// colour, style and attribute-flag stacks, node positions, the selection and
+/// the per-frame queries (plan step N1.1, this file); the canvas, nodes, title
+/// bars, attributes, pins, draw channels and depth order, node drag, hover and
+/// box selection of nodes (step N1.2, the other <c>NodeEditor.*.cs</c> files).
+/// Links (drawing, hover, creation, detach, their box selection) and the
+/// minimap come in step N1.3; until then the code paths that need them are
+/// stubs marked "N1.3". The INI save and load are not ported: the app keeps
+/// node positions in the patch file.</para>
 /// <para>Differences from imnodes' API, all in what C# offers rather than in
 /// behaviour: ids come back through <c>out</c> parameters, and selections into
 /// a span; modifiers are a <see cref="ModifierKey"/> rather than a pointer to a
@@ -28,7 +32,7 @@ namespace CSharpSynthRack.Nodes;
 /// attribute-flag stack starts from its own default flags, not the current
 /// context's.</para>
 /// </remarks>
-public static class NodeEditor
+public static partial class NodeEditor
 {
     private static NodesContext? s_current;
 

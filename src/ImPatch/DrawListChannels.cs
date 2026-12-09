@@ -115,6 +115,12 @@ internal static unsafe class DrawListChannels
             splitter->Current = lhsIdx;
     }
 
+    /// <summary>Makes a channel current (the splitter's
+    /// <c>SetCurrentChannel</c>, which imnodes calls on the splitter
+    /// directly).</summary>
+    public static void SetCurrent(ImDrawListPtr drawList, int channel) =>
+        drawList.Handle->Splitter.SetCurrentChannel(drawList, channel);
+
     /// <summary>The number of open channels (the splitter's <c>_Count</c>).</summary>
     public static int Count(ImDrawListPtr drawList) => drawList.Handle->Splitter.Count;
 
