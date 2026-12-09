@@ -30,7 +30,17 @@ namespace CSharpSynthRack.Tests.Nodes;
 /// pin of the same kind, drags a duplicate, has a link refused, drags from a
 /// linked input out of the canvas and drops it on the minimap (which
 /// detaches it, in the variant), detaches links with Ctrl at a pin and along
-/// a curve, and hovers, presses and drags in the minimap.
+/// a curve, and hovers, presses and drags in the minimap. Then, with the
+/// view panned back near the start: a node taken out of the selection with
+/// the modifier and held stays hovered and doesn't move; a link dragged from
+/// a node to its own input is dropped; a link made on snapping that the app
+/// refuses is dragged off the pin again; a narrow box across a link's last
+/// segment takes it; a link that runs from right to left is hovered beside
+/// its bulge; a link dragged over the minimap leaves its nodes unhovered;
+/// clicks set the depth order and a box round two nodes lifts them in
+/// imnodes' order; and with one node left and no minimap, a press where the
+/// minimap was starts a box. Each frame also compares IsAttributeActive for
+/// every attribute.
 /// </summary>
 [Collection(ImGuiContextCollection.Name)]
 public unsafe class NodeEditorOracleTests
@@ -50,15 +60,25 @@ public unsafe class NodeEditorOracleTests
     /// minimap at the top right, and two attribute flags: node 2's input and
     /// node 5's output make their links on snapping, and a drag from node 5's
     /// input detaches its link. Ctrl+click detaches links in both, as in the
-    /// app.</summary>
+    /// app. Or a styled variant: imnodes' classic colours with hovered and
+    /// selected node colours of their own, every style variable pushed
+    /// through PushStyleVar to a value of its own (the pin offset first),
+    /// Shift to add to the selection and to detach links, the right button
+    /// to pan, a button in node 3's input attribute, the view panned at the
+    /// start, and the minimap at the top left.</summary>
     public enum Variant
     {
         Defaults,
         Snapping,
+        Styled,
     }
 
-    /// <summary>One frame's input.</summary>
-    private readonly record struct Input(Vector2 Mouse, bool Left = false, bool Middle = false, bool Ctrl = false, bool Alt = false);
+    /// <summary>One frame's input. <c>Ctrl</c> is the variant's modifier
+    /// (Shift in the styled one) and <c>Middle</c> its panning button (the
+    /// right one in the styled variant); <c>Pan</c>, when set, resets the
+    /// panning before the frame.</summary>
+    private readonly record struct Input(
+        Vector2 Mouse, bool Left = false, bool Middle = false, bool Ctrl = false, bool Alt = false, Vector2? Pan = null);
 
     /// <summary>A node of the scene, shown in phases <paramref name="From"/>
     /// to <paramref name="Until"/> (exclusive).</summary>
@@ -68,9 +88,9 @@ public unsafe class NodeEditorOracleTests
 
     private static readonly SceneNode[] Scene =
     [
-        new(1, new Vector2(40, 40), "osc (#1)", PinShape.CircleFilled, PinShape.CircleFilled, Button: true),
-        new(2, new Vector2(80, 70), "filter (#2)", PinShape.Triangle, PinShape.TriangleFilled),
-        new(3, new Vector2(420, 260), "mixer (#3)", PinShape.Quad, PinShape.QuadFilled, Coloured: true),
+        new(1, new Vector2(40, 40), "osc (#1)", PinShape.CircleFilled, PinShape.CircleFilled, Button: true, Until: 22),
+        new(2, new Vector2(80, 70), "filter (#2)", PinShape.Triangle, PinShape.TriangleFilled, Until: 22),
+        new(3, new Vector2(420, 260), "mixer (#3)", PinShape.Quad, PinShape.QuadFilled, Coloured: true, Until: 22),
         new(4, new Vector2(60, 330), null, PinShape.Circle, PinShape.CircleFilled, Until: 7),
         new(5, new Vector2(300, 60), "late (#5)", PinShape.CircleFilled, PinShape.Circle, From: 7),
     ];
@@ -108,15 +128,63 @@ public unsafe class NodeEditorOracleTests
             _ => AttributeFlags.None,
         };
 
+    /// <summary>The styled variant's colours over imnodes' classic ones:
+    /// hovered and selected nodes in colours of their own.</summary>
+    private static readonly (NodesCol Item, uint Colour)[] StyledColours =
+    [
+        (NodesCol.NodeBackgroundHovered, 0xFF504038),
+        (NodesCol.NodeBackgroundSelected, 0xFF385038),
+        (NodesCol.TitleBarHovered, 0xFFA05080),
+        (NodesCol.TitleBarSelected, 0xFF50A0C0),
+    ];
+
+    /// <summary>The styled variant's float style values, pushed in this
+    /// order: the pin offset first, so a push that lands in another field
+    /// shows.</summary>
+    private static readonly (NodesStyleVar Var, float Value)[] StyledFloats =
+    [
+        (NodesStyleVar.PinOffset, -2f),
+        (NodesStyleVar.GridSpacing, 32f),
+        (NodesStyleVar.NodeCornerRounding, 6f),
+        (NodesStyleVar.NodeBorderThickness, 2f),
+        (NodesStyleVar.LinkThickness, 3.5f),
+        (NodesStyleVar.LinkLineSegmentsPerLength, 0.08f),
+        (NodesStyleVar.LinkHoverDistance, 9f),
+        (NodesStyleVar.PinCircleRadius, 5f),
+        (NodesStyleVar.PinQuadSideLength, 8f),
+        (NodesStyleVar.PinTriangleSideLength, 10.5f),
+        (NodesStyleVar.PinLineThickness, 1.5f),
+        (NodesStyleVar.PinHoverRadius, 12f),
+    ];
+
+    /// <summary>The styled variant's vector style values.</summary>
+    private static readonly (NodesStyleVar Var, Vector2 Value)[] StyledVectors =
+    [
+        (NodesStyleVar.NodePadding, new Vector2(6f, 7f)),
+        (NodesStyleVar.MiniMapPadding, new Vector2(7f, 6f)),
+        (NodesStyleVar.MiniMapOffset, new Vector2(5f, 9f)),
+    ];
+
+    /// <summary>The styled variant's panning at the start, which keeps the
+    /// nodes clear of its minimap in the top left corner.</summary>
+    private static readonly Vector2 StyledPan = new(150, 100);
+
     /// <summary>One library and its own ImGui context.</summary>
     private abstract class Side : IDisposable
     {
         public ImGuiContextPtr Gui;
         public Variant Variant;
         public readonly float[] Values = new float[8];
-        public readonly bool[] Placed = new bool[8];
         public readonly bool[] Shown = new bool[8];
         public Vector2 ButtonMin, ButtonMax;
+
+        /// <summary>The button in node 3's input attribute (styled variant).</summary>
+        public Vector2 PinButtonMin, PinButtonMax;
+
+        /// <summary>The attributes IsAttributeActive named this frame: bit
+        /// 3 × node id + 0, 1 or 2 for its input, static and output
+        /// attribute.</summary>
+        public int ActiveAttributes;
 
         /// <summary>The links, as the app keeps its cables.</summary>
         public readonly Cable[] Cables = new Cable[16];
@@ -200,6 +268,10 @@ public unsafe class NodeEditorOracleTests
 
         public abstract void MiniMap(float fraction, MiniMapLocation location);
 
+        public abstract void ResetPanning(Vector2 pan);
+
+        public abstract bool AttributeActive();
+
         public abstract bool LinkCreated(out int start, out int end);
 
         public abstract bool LinkDestroyed(out int id);
@@ -213,27 +285,29 @@ public unsafe class NodeEditorOracleTests
         {
             MakeCurrent();
             var io = ImGui.GetIO();
-            io.AddKeyEvent(ImGuiKey.ModCtrl, input.Ctrl);
+            bool styled = Variant == Variant.Styled;
+            io.AddKeyEvent(ImGuiKey.ModCtrl, input.Ctrl && !styled);
+            io.AddKeyEvent(ImGuiKey.ModShift, input.Ctrl && styled);
             io.AddKeyEvent(ImGuiKey.ModAlt, input.Alt);
             io.AddMousePosEvent(input.Mouse.X, input.Mouse.Y);
             io.AddMouseButtonEvent(0, input.Left);
-            io.AddMouseButtonEvent(2, input.Middle);
+            io.AddMouseButtonEvent(styled ? 1 : 2, input.Middle);
             ImGui.NewFrame();
             ImGui.SetNextWindowPos(HostPos);
             ImGui.SetNextWindowSize(HostSize);
             ImGui.Begin("host", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings);
             ImGui.TextUnformatted("header");
             MiniMapHovers = 0;
+            ActiveAttributes = 0;
+            if (input.Pan is Vector2 pan) ResetPanning(pan);
             BeginNodeEditor();
             foreach (var node in Scene)
             {
+                bool wasShown = Shown[node.Id];
                 Shown[node.Id] = phase >= node.From && phase < node.Until;
                 if (!Shown[node.Id]) continue;
-                if (!Placed[node.Id])
-                {
-                    SetNodeGridSpacePos(node.Id, node.Pos);
-                    Placed[node.Id] = true;
-                }
+                // Placed whenever it (re)appears, as the app places a module it adds.
+                if (!wasShown) SetNodeGridSpacePos(node.Id, node.Pos);
                 if (node.Coloured)
                 {
                     PushColorStyle(NodesCol.TitleBar, 0xFF2020C0);
@@ -252,7 +326,16 @@ public unsafe class NodeEditorOracleTests
                 if (flags != AttributeFlags.None) PushAttributeFlag(flags);
                 BeginInputAttribute(InAttr(node.Id), node.In);
                 ImGui.TextUnformatted("< in");
+                if (styled && node.Id == 3)
+                {
+                    // A control inside a pin's attribute.
+                    ImGui.SameLine();
+                    ImGui.SmallButton("jack");
+                    PinButtonMin = ImGui.GetItemRectMin();
+                    PinButtonMax = ImGui.GetItemRectMax();
+                }
                 EndInputAttribute();
+                if (AttributeActive()) ActiveAttributes |= 1 << (node.Id * 3);
                 if (flags != AttributeFlags.None) PopAttributeFlag();
                 BeginStaticAttribute(StaticAttr(node.Id));
                 if (node.Button)
@@ -270,11 +353,13 @@ public unsafe class NodeEditorOracleTests
                     ButtonMin = ImGui.GetItemRectMin();
                     ButtonMax = ImGui.GetItemRectMax();
                 }
+                if (AttributeActive()) ActiveAttributes |= 1 << (node.Id * 3 + 1);
                 AttributeFlags outFlags = OutFlags(node.Id, Variant);
                 if (outFlags != AttributeFlags.None) PushAttributeFlag(outFlags);
                 BeginOutputAttribute(OutAttr(node.Id), node.Out);
                 ImGui.TextUnformatted("out >");
                 EndOutputAttribute();
+                if (AttributeActive()) ActiveAttributes |= 1 << (node.Id * 3 + 2);
                 if (outFlags != AttributeFlags.None) PopAttributeFlag();
                 EndNode();
                 if (node.Coloured)
@@ -301,8 +386,13 @@ public unsafe class NodeEditorOracleTests
                     for (int i = 0; i < 3; i++) PopColorStyle();
                 }
             }
-            if (Variant == Variant.Snapping) MiniMap(0.25f, MiniMapLocation.TopRight);
-            else MiniMap(0.2f, MiniMapLocation.BottomLeft);
+            // From phase 22 there is no minimap (its last place stays behind).
+            if (phase < 22)
+            {
+                if (Variant == Variant.Snapping) MiniMap(0.25f, MiniMapLocation.TopRight);
+                else if (styled) MiniMap(0.2f, MiniMapLocation.TopLeft);
+                else MiniMap(0.2f, MiniMapLocation.BottomLeft);
+            }
             EndNodeEditor();
             // The app's part: keep the links as the library reports.
             if (LinkDestroyed(out int gone)) RemoveCable(gone);
@@ -343,6 +433,21 @@ public unsafe class NodeEditorOracleTests
                 style.MiniMapPadding = new Vector2(6f, 5f);
                 style.MiniMapOffset = new Vector2(10f, 6f);
                 ImNodes.GetIO().EmulateThreeButtonMouse.Modifier = (bool*)&ImGui.GetIO().Handle->KeyAlt;
+            }
+            else if (variant == Variant.Styled)
+            {
+                var style = ImNodes.GetStyle();
+                ImNodes.StyleColorsClassic(style);
+                style.Flags = ImNodesStyleFlags.NodeOutline | ImNodesStyleFlags.GridLines | ImNodesStyleFlags.GridLinesPrimary;
+                foreach (var (item, colour) in StyledColours) style.Colors[(int)item] = colour;
+                foreach (var (v, value) in StyledFloats) ImNodes.PushStyleVar((ImNodesStyleVar)(int)v, value);
+                foreach (var (v, value) in StyledVectors) ImNodes.PushStyleVar((ImNodesStyleVar)(int)v, value);
+                var io = ImNodes.GetIO();
+                io.MultipleSelectModifier.Modifier = (bool*)&ImGui.GetIO().Handle->KeyShift;
+                io.LinkDetachWithModifierClick.Modifier = (bool*)&ImGui.GetIO().Handle->KeyShift;
+                io.AltMouseButton = (int)ImGuiMouseButton.Right;
+                io.AutoPanningSpeed = 700f;
+                ImNodes.EditorContextResetPanning(StyledPan);
             }
         }
 
@@ -392,6 +497,10 @@ public unsafe class NodeEditorOracleTests
 
         public override void MiniMap(float fraction, MiniMapLocation location) =>
             ImNodes.MiniMap(fraction, (ImNodesMiniMapLocation)(int)location, _hover);
+
+        public override void ResetPanning(Vector2 pan) => ImNodes.EditorContextResetPanning(pan);
+
+        public override bool AttributeActive() => ImNodes.IsAttributeActive();
 
         public override bool LinkCreated(out int start, out int end)
         {
@@ -488,6 +597,21 @@ public unsafe class NodeEditorOracleTests
                 style.MiniMapOffset = new Vector2(10f, 6f);
                 NodeEditor.GetIO().EmulateThreeButtonMouse = ModifierKey.Alt;
             }
+            else if (variant == Variant.Styled)
+            {
+                var style = NodeEditor.GetStyle();
+                NodeEditor.StyleColorsClassic(style);
+                style.Flags = NodesStyleFlags.NodeOutline | NodesStyleFlags.GridLines | NodesStyleFlags.GridLinesPrimary;
+                foreach (var (item, colour) in StyledColours) style.Colors[(int)item] = colour;
+                foreach (var (v, value) in StyledFloats) NodeEditor.PushStyleVar(v, value);
+                foreach (var (v, value) in StyledVectors) NodeEditor.PushStyleVar(v, value);
+                var io = NodeEditor.GetIO();
+                io.MultipleSelectModifier = ModifierKey.Shift;
+                io.LinkDetachWithModifierClick = ModifierKey.Shift;
+                io.AltMouseButton = ImGuiMouseButton.Right;
+                io.AutoPanningSpeed = 700f;
+                NodeEditor.EditorContextResetPanning(StyledPan);
+            }
         }
 
         public override void MakeCurrent()
@@ -535,6 +659,10 @@ public unsafe class NodeEditorOracleTests
 
         public override void MiniMap(float fraction, MiniMapLocation location) =>
             NodeEditor.MiniMap(fraction, location, s_hover, this);
+
+        public override void ResetPanning(Vector2 pan) => NodeEditor.EditorContextResetPanning(pan);
+
+        public override bool AttributeActive() => NodeEditor.IsAttributeActive();
 
         public override bool LinkCreated(out int start, out int end) => NodeEditor.IsLinkCreated(out start, out end);
 
@@ -645,6 +773,105 @@ public unsafe class NodeEditorOracleTests
             throw new InvalidOperationException($"no point beside the last segment of link {outAttr}>{inAttr}");
         }
 
+        /// <summary>
+        /// A narrow box, as the two corners a drag goes between, straight
+        /// across a link's last straight segment (the one into its input's
+        /// pin) and across no other, holding neither end; its corners are clear
+        /// of pins, nodes and links, so a press there starts a box. Only that
+        /// last segment can make the box take the link.
+        /// </summary>
+        public (Vector2 From, Vector2 To) AcrossLastSegment(int outAttr, int inAttr)
+        {
+            var (cb, style) = Curve(outAttr, inAttr);
+            int n = cb.NumSegments;
+            float step = 1.0f / n;
+            Vector2 At(int i) => NodeEditor.EvalCubicBezier(step * i, cb.P0, cb.P1, cb.P2, cb.P3);
+            Vector2 a = At(n - 1), b = At(n);
+            float reach = style.LinkHoverDistance + 1;
+            for (int dx = 0; dx <= 8; dx++)
+            {
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    float x = MathF.Floor((a.X + b.X) / 2) + sign * dx;
+                    float y = MathF.Floor((a.Y + b.Y) / 2);
+                    for (int h = (int)reach + 1; h <= reach + 12; h++)
+                    {
+                        Vector2 from = new(x - 1, y - h), to = new(x + 1, y + h);
+                        var box = new Rect(from, to);
+                        bool others = false;
+                        for (int i = 1; i < n && !others; i++)
+                            others = NodeEditor.RectangleOverlapsLineSegment(box, At(i - 1), At(i));
+                        if (others || !NodeEditor.RectangleOverlapsLineSegment(box, a, b) ||
+                            box.Contains(cb.P0) || box.Contains(cb.P3))
+                        {
+                            continue;
+                        }
+                        if (Free(from) && Free(to)) return (from, to);
+                    }
+                }
+            }
+            throw new InvalidOperationException($"no box across the last segment of link {outAttr}>{inAttr}");
+        }
+
+        /// <summary>
+        /// A whole-pixel point beside the bulge of a link that runs from right
+        /// to left, past its output's pin: nearer the curve than the hover
+        /// distance, but outside the box round the link's two ends grown by
+        /// that distance, and clear of pins and nodes. The link is hovered
+        /// there only because imnodes' box round the curve takes in its inner
+        /// control points too.
+        /// </summary>
+        public Vector2 BesideBulge(int outAttr, int inAttr)
+        {
+            var (cb, style) = Curve(outAttr, inAttr);
+            float d = style.LinkHoverDistance;
+            float right = MathF.Max(cb.P0.X, cb.P3.X) + d;
+            for (int dy = -20; dy <= 20; dy++)
+            {
+                for (float x = MathF.Floor(right) + 1; x <= right + d; x++)
+                {
+                    var m = new Vector2(x, MathF.Floor(cb.P0.Y) + dy);
+                    if (Clear(m, style) && NodeEditor.GetDistanceToCubicBezier(m, cb, cb.NumSegments) < d - 0.5f)
+                        return m;
+                }
+            }
+            throw new InvalidOperationException($"no point beside the bulge of link {outAttr}>{inAttr}");
+        }
+
+        /// <summary>A box round two nodes, 8 px out, as its two corners; the
+        /// first is free for a press.</summary>
+        public (Vector2 Min, Vector2 Max) Around(int first, int second)
+        {
+            var (aMin, aMax) = NodeRect(first);
+            var (bMin, bMax) = NodeRect(second);
+            var min = new Vector2(MathF.Floor(MathF.Min(aMin.X, bMin.X)) - 8, MathF.Floor(MathF.Min(aMin.Y, bMin.Y)) - 8);
+            var max = new Vector2(MathF.Floor(MathF.Max(aMax.X, bMax.X)) + 8, MathF.Floor(MathF.Max(aMax.Y, bMax.Y)) + 8);
+            if (!Free(min)) throw new InvalidOperationException($"the corner {min} of the box round nodes {first} and {second} is taken");
+            return (min, max);
+        }
+
+        /// <summary>Whether a press at <paramref name="m"/> would be over no
+        /// pin, node or link (with a pixel to spare) and outside the
+        /// minimap.</summary>
+        private bool Free(Vector2 m)
+        {
+            var style = NodeEditor.GetStyle();
+            if (!Clear(m, style)) return false;
+            var editor = NodeEditor.Editor;
+            Rect map = editor.MiniMapRectScreenSpace;
+            if (m.X >= map.Min.X - 1 && m.Y >= map.Min.Y - 1 && m.X <= map.Max.X + 1 && m.Y <= map.Max.Y + 1) return false;
+            for (int i = 0; i < editor.Links.Pool.Count; i++)
+            {
+                if (!editor.Links.InUse[i]) continue;
+                var link = editor.Links.Pool[i];
+                var start = editor.Pins.Pool[link.StartPinIdx];
+                var end = editor.Pins.Pool[link.EndPinIdx];
+                var cb = NodeEditor.GetCubicBezier(start.Pos, end.Pos, start.Type, style.LinkLineSegmentsPerLength);
+                if (NodeEditor.GetDistanceToCubicBezier(m, cb, cb.NumSegments) < style.LinkHoverDistance + 1) return false;
+            }
+            return true;
+        }
+
         /// <summary>A link's curve as the port works it out, and the style.</summary>
         private (NodeEditor.CubicBezier Curve, NodesStyle Style) Curve(int outAttr, int inAttr)
         {
@@ -743,7 +970,7 @@ public unsafe class NodeEditorOracleTests
         s.Append(string.Join(' ', Enumerable.Range(0, 8).Where(id => (side.MiniMapHovers & (1 << id)) != 0)));
         s.Append("], cables [");
         s.Append(string.Join(' ', side.Cables.Take(side.CableCount).Select(c => $"{c.Id}:{c.Start}>{c.End}")));
-        return s.Append(']').ToString();
+        return s.Append("], IsAttributeActive ").Append(side.ActiveAttributes.ToString("X")).ToString();
     }
 
     /// <summary>A vector with its exact bits, so a difference in the last
@@ -888,6 +1115,14 @@ public unsafe class NodeEditorOracleTests
         yield return (7, 3, p => new Input(button = (p.ButtonMin + p.ButtonMax) / 2));
         yield return (7, 2, p => new Input(button, Left: true));
         yield return (7, 3, p => new Input(button));
+        if (variant == Variant.Styled)
+        {
+            // The button in node 3's input attribute, held: that attribute is active.
+            Vector2 jack = default;
+            yield return (7, 2, p => new Input(jack = (p.PinButtonMin + p.PinButtonMax) / 2));
+            yield return (7, 2, p => new Input(jack, Left: true));
+            yield return (7, 2, p => new Input(jack));
+        }
         // 8: over node 5's title, then a click on empty canvas clears the
         // selection.
         yield return (8, 3, p => new Input(p.NodeRect(5).Min + new Vector2(10, 6)));
@@ -993,6 +1228,78 @@ public unsafe class NodeEditorOracleTests
         yield return (15, 2, p => new Input(inMap + new Vector2(8, 4), Left: true));
         yield return (15, 3, p => new Input(inMap + new Vector2(8, 4)));
         yield return (15, 3, p => new Input(Empty(p)));
+        // 16: the view back near where it started; a click selects node 5,
+        // then the modifier and a press on it take it out of the selection:
+        // held and dragged then, it doesn't move and stays hovered.
+        Vector2 five = default;
+        Vector2 back = variant == Variant.Styled ? StyledPan + new Vector2(5, 7) : new Vector2(5, 7);
+        yield return (16, 2, p => new Input(Empty(p), Pan: back));
+        yield return (16, 2, p => new Input(five = p.NodeRect(5).Min + new Vector2(10, 6)));
+        yield return (16, 2, p => new Input(five, Left: true));
+        yield return (16, 2, p => new Input(five));
+        yield return (16, 2, p => new Input(five, Ctrl: true));
+        yield return (16, 2, p => new Input(five, Left: true, Ctrl: true));
+        yield return (16, 2, p => new Input(five + new Vector2(12, 8), Left: true, Ctrl: true));
+        yield return (16, 2, p => new Input(five + new Vector2(12, 8)));
+        // 17: from node 3's output to its own input: a link doesn't join a
+        // node to itself, so it doesn't snap and is dropped. Then from node
+        // 3's input, which has its link, to node 5's output and off it again
+        // before the release (in the variant that output makes its link on
+        // snapping, the app refuses it, and leaving the pin detaches nothing).
+        yield return (17, 2, p => new Input(src = p.PinPos(OutAttr(3))));
+        yield return (17, 2, p => new Input(src, Left: true));
+        yield return (17, 2, p => new Input(dst = p.PinPos(InAttr(3)), Left: true));
+        yield return (17, 2, p => new Input(dst));
+        yield return (17, 2, p => new Input(src = p.PinPos(InAttr(3))));
+        yield return (17, 2, p => new Input(src, Left: true));
+        yield return (17, 3, p => new Input(dst = p.PinPos(OutAttr(5)), Left: true));
+        yield return (17, 2, p => new Input(dst + new Vector2(30, 20), Left: true));
+        yield return (17, 2, p => new Input(dst + new Vector2(30, 20)));
+        // 18: a narrow box straight across the last straight segment of the
+        // link into node 3's input, holding neither of its ends, takes it.
+        Vector2 boxTo = default;
+        yield return (18, 2, p =>
+        {
+            (src, boxTo) = p.AcrossLastSegment(OutAttr(1), InAttr(3));
+            return new Input(src);
+        });
+        yield return (18, 2, p => new Input(src, Left: true));
+        yield return (18, 2, p => new Input(boxTo, Left: true));
+        yield return (18, 3, p => new Input(boxTo));
+        // 19: beside the bulge of the link from node 5's output back to node
+        // 1's input, outside the box round its two ends: it is hovered.
+        yield return (19, 3, p => new Input(p.BesideBulge(OutAttr(5), InAttr(1))));
+        // 20: a link dragged from node 3's output over node 3 in the minimap:
+        // while it is dragged the minimap's nodes aren't hovered. Dropped there.
+        yield return (20, 2, p => new Input(src = p.PinPos(OutAttr(3))));
+        yield return (20, 2, p => new Input(src, Left: true));
+        yield return (20, 3, p => new Input(inMap = p.MiniMapNodeCenter(3), Left: true));
+        yield return (20, 2, p => new Input(inMap));
+        // 21: clicks bring node 2, then node 5, then node 1 to the front;
+        // then a box round nodes 1 and 2 selects them and lifts them to the
+        // top in imnodes' order.
+        Vector2 at = default;
+        yield return (21, 2, p => new Input(at = Clear(p.NodeRect(2), [p.NodeRect(1)], AllPins(p, 1, 2))));
+        yield return (21, 2, p => new Input(at, Left: true));
+        yield return (21, 2, p => new Input(at));
+        yield return (21, 2, p => new Input(at = p.NodeRect(5).Min + new Vector2(10, 6)));
+        yield return (21, 2, p => new Input(at, Left: true));
+        yield return (21, 2, p => new Input(at));
+        yield return (21, 2, p => new Input(at = Clear(p.NodeRect(1), [p.NodeRect(2)], AllPins(p, 1, 2))));
+        yield return (21, 2, p => new Input(at, Left: true));
+        yield return (21, 2, p => new Input(at));
+        yield return (21, 2, p => new Input(at = p.Around(1, 2).Min));
+        yield return (21, 2, p => new Input(at, Left: true));
+        yield return (21, 2, p => new Input(boxTo = p.Around(1, 2).Max, Left: true));
+        yield return (21, 3, p => new Input(boxTo));
+        // 22: nodes 1 to 3 go and the minimap with them. A click selects node
+        // 5, then a press where the minimap was starts a box, which clears it.
+        yield return (22, 2, p => new Input(five = p.NodeRect(5).Min + new Vector2(10, 6)));
+        yield return (22, 2, p => new Input(five, Left: true));
+        yield return (22, 2, p => new Input(five));
+        yield return (22, 2, p => new Input(at = Clear(p.MiniMapRect(), [p.NodeRect(5)], AllPins(p, 5))));
+        yield return (22, 2, p => new Input(at, Left: true));
+        yield return (22, 3, p => new Input(at));
     }
 
     private static Vector2 Center((Vector2 Min, Vector2 Max) r) => (r.Min + r.Max) / 2;
@@ -1000,6 +1307,7 @@ public unsafe class NodeEditorOracleTests
     [Theory]
     [InlineData(Variant.Defaults)]
     [InlineData(Variant.Snapping)]
+    [InlineData(Variant.Styled)]
     public void ThePortDrawsAndBehavesAsImnodes(Variant variant)
     {
         using var native = new NativeSide(variant);
@@ -1037,6 +1345,7 @@ public unsafe class NodeEditorOracleTests
         Assert.True(Saw(4, "selected [3]"), "node 3 box-selected\n" + all);
         Assert.True(Saw(5, "selected [3 2]"), "node 2 added with Ctrl\n" + all);
         Assert.True(Saw(7, "active 12"), "node 1's button held\n" + all);
+        Assert.True(variant != Variant.Styled || Saw(7, "active 31"), "the button in node 3's input held\n" + all);
         Assert.True(Saw(8, "selected []"), "the selection cleared\n" + all);
         Assert.True(Saw(9, "pin 31") && Saw(9, "pin 33"), "node 3's pins hovered\n" + all);
         // Links: hover, click and box selection, made, dropped, detached.
@@ -1068,6 +1377,18 @@ public unsafe class NodeEditorOracleTests
         Assert.NotEqual(Pan(5), Pan(6)); // auto-pan, while node 4 was dragged out
         Assert.NotEqual(Pan(12), Pan(13)); // auto-pan, while a link was dragged out
         Assert.NotEqual(Pan(14), Pan(15)); // the minimap's press
+        // The later phases did what they say.
+        Assert.True(Saw(16, "selected [5]") && Saw(16, "node 5, ", "selected []"), "node 5 taken out of the selection, still hovered\n" + all);
+        Assert.True(Saw(17, "dropped 33/33") && Saw(17, "dropped 31/31"), "the links to node 3 itself and off node 5 dropped\n" + all);
+        Assert.True(!snapping || Saw(17, "created 5.53>3.31 snap"), "made on snapping, for the app to refuse\n" + all);
+        Assert.True(seen.Any(s => s.StartsWith("18|", StringComparison.Ordinal) && !s.Contains(", links [], ", StringComparison.Ordinal)),
+            "the link taken by the box across its last segment\n" + all);
+        Assert.True(seen.Where(s => s.StartsWith("19|", StringComparison.Ordinal)).All(s =>
+            s.Contains("node -1, pin -1, ", StringComparison.Ordinal) && !s.Contains(", link -1, ", StringComparison.Ordinal)),
+            "the link hovered beside its bulge\n" + all);
+        Assert.True(Saw(20, "dropped 33/33"), "the link dropped on the minimap\n" + all);
+        Assert.True(Saw(21, "selected [1 2]"), "nodes 1 and 2 box-selected\n" + all);
+        Assert.True(Saw(22, "selected [5]") && Saw(22, "selected []"), "the press where the minimap was cleared the selection\n" + all);
     }
 
     /// <summary>
@@ -1080,13 +1401,14 @@ public unsafe class NodeEditorOracleTests
     /// it: at a pass's first frame the links the pass before made still hold
     /// their slots, and the order the pool hands freed slots back in depends
     /// on what came before, so the link pool reaches its largest at the start
-    /// of the second pass in one variant and of the third in the other (one
+    /// of the second pass or of the third, depending on the variant (one
     /// slot, 160 B), and grows no more after. The mouse is worked out outside
     /// the measured frame (that uses LINQ).
     /// </summary>
     [Theory]
     [InlineData(Variant.Defaults)]
     [InlineData(Variant.Snapping)]
+    [InlineData(Variant.Styled)]
     public void WarmFramesOfThePortAllocateNothing(Variant variant)
     {
         const int WarmPasses = 3, MeasuredPasses = 2;
