@@ -27,13 +27,23 @@ public static partial class NodeEditor
     }
 
     /// <summary>Whether the mouse is over the canvas, while the canvas's
-    /// child window is hovered or focused. Call with the canvas current.</summary>
+    /// child window is hovered or a press begun on the canvas is still being
+    /// held. Call with the canvas current.</summary>
+    /// <remarks>Not imnodes' rule (plan step N2): imnodes counts the mouse as
+    /// the canvas's while its window is hovered or <em>focused</em>. With the
+    /// canvas focused, a press on another window lying over it (a tool
+    /// window) then reached the canvas beneath as well: it selected, dragged
+    /// or detached what lay there, began a box selection, or panned. A press
+    /// under way (a node or a link dragged, a box, a pan, an ImGui item held)
+    /// counts as before, wherever the canvas's rectangle holds the mouse: a
+    /// drag crosses another window without auto-panning, and a link still
+    /// drops on a pin beside or beneath one.</remarks>
     private static bool MouseInCanvas()
     {
-        // This flag should be true either when hovering or clicking something in the canvas.
-        bool isWindowHoveredOrFocused = ImGui.IsWindowHovered() || ImGui.IsWindowFocused();
+        bool canvasHasTheMouse =
+            ImGui.IsWindowHovered() || Editor.ClickInteraction.Type != ClickInteractionType.None;
 
-        return isWindowHoveredOrFocused && G.CanvasRectScreenSpace.Contains(ImGui.GetMousePos());
+        return canvasHasTheMouse && G.CanvasRectScreenSpace.Contains(ImGui.GetMousePos());
     }
 
     private static void BeginNodeSelection(EditorContext editor, int nodeIdx)

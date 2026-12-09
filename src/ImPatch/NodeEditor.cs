@@ -33,6 +33,15 @@ namespace CSharpSynthRack.Nodes;
 /// throws in a Debug build. One upstream slip is not kept: a second context's
 /// attribute-flag stack starts from its own default flags, not the current
 /// context's.</para>
+/// <para>Two departures from imnodes' behaviour (plan step N2), each fixing
+/// at the source what the app had worked around. Where nodes overlap, the
+/// topmost node under the mouse takes it: <see cref="GetNodeSubmissionOrder"/>
+/// gives the order to begin nodes in, top first, and each node holds the
+/// mouse where it lies over a node below (<c>NodeEditor.Overlap.cs</c>).
+/// And the mouse counts as the canvas's while the canvas is hovered, or
+/// while a press begun on it is held, not whenever the canvas has the focus,
+/// so a press on another window lying over the canvas stays that
+/// window's.</para>
 /// </remarks>
 public static partial class NodeEditor
 {

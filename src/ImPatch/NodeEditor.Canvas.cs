@@ -258,7 +258,8 @@ public static unsafe partial class NodeEditor
     }
 
     /// <summary>Whether the mouse is over the canvas (and the canvas is
-    /// hovered or focused). Call between <see cref="BeginNodeEditor"/> and
+    /// hovered, or a press begun on it is still held: not imnodes' rule, see
+    /// <c>MouseInCanvas</c>). Call between <see cref="BeginNodeEditor"/> and
     /// <see cref="EndNodeEditor"/>, as imnodes' <c>IsEditorHovered</c> needs
     /// the canvas window current.</summary>
     public static bool IsEditorHovered() => MouseInCanvas();
@@ -308,7 +309,9 @@ public static unsafe partial class NodeEditor
         ImGui.BeginGroup();
     }
 
-    /// <summary>Ends the node: its rectangle is its content's, padded.</summary>
+    /// <summary>Ends the node: its rectangle is its content's, padded. Where
+    /// it lies over a node below, it holds the mouse against that node's
+    /// controls (<see cref="GetNodeSubmissionOrder"/>; not in imnodes).</summary>
     public static void EndNode()
     {
         NodesContext g = G;
@@ -319,7 +322,6 @@ public static unsafe partial class NodeEditor
 
         // The node's rectangle depends on the ImGui UI group size.
         ImGui.EndGroup();
-        ImGui.PopID();
 
         NodeData node = editor.Nodes.Pool[g.CurrentNodeIdx];
         node.Rect = GetItemRect();
@@ -332,6 +334,11 @@ public static unsafe partial class NodeEditor
         {
             g.NodeIndicesOverlappingWithMouse.Add(g.CurrentNodeIdx);
         }
+
+        // imnodes pops the node's ID scope straight after its group; here
+        // the hold comes first, its id in that scope.
+        HoldTheMouseOverNodesBelow(editor, g.CurrentNodeIdx);
+        ImGui.PopID();
     }
 
     /// <summary>Begins the node's title bar. Call first in a node.</summary>
