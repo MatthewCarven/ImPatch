@@ -13,8 +13,9 @@ namespace CSharpSynthRack.Tests.Nodes;
 /// of nodes, title bars, attributes, pins, links and a minimap, driven by the
 /// same mouse, through native imnodes (Hexa.NET.ImNodes, cimnodes.dll) and
 /// through the port, each in its own headless ImGui context. Each side keeps
-/// its links as an app does, adding the links its library reports made and
-/// removing the ones it reports destroyed. Every frame, every draw list ImGui
+/// its links as an app does, adding the links its library reports made
+/// (one link per input, as the editor's cable rules allow, so it refuses a
+/// second) and removing the ones it reports destroyed. Every frame, every draw list ImGui
 /// renders (vertices, indices, commands) and what each library reports
 /// (hover, positions, panning, selection, the link events, the minimap's
 /// hover callback) must be the same, bit for bit. The mouse hovers nodes and
@@ -22,10 +23,12 @@ namespace CSharpSynthRack.Tests.Nodes;
 /// the front, pans, box-selects nodes and links, Ctrl-adds to the selection
 /// and drags two nodes, drags a node out of the canvas so it auto-pans,
 /// presses a button inside a node, and clicks empty canvas; a node comes and
-/// one goes, with their links. Then it hovers and clicks a link, box-selects
-/// it alone, makes links from an output and from an input (one over a pin
-/// that makes its link on snapping, in the variant), drags a duplicate, drags
-/// from a linked input out of the canvas and drops it on the minimap (which
+/// one goes, with their links. Then it hovers a link (by its middle, below
+/// its end, beside its last segment), clicks it with a node selected,
+/// box-selects it alone, makes links from an output and from an input (over
+/// pins that make their links on snapping, in the variant), passes over a
+/// pin of the same kind, drags a duplicate, has a link refused, drags from a
+/// linked input out of the canvas and drops it on the minimap (which
 /// detaches it, in the variant), detaches links with Ctrl at a pin and along
 /// a curve, and hovers, presses and drags in the minimap.
 /// </summary>
@@ -44,9 +47,10 @@ public unsafe class NodeEditorOracleTests
     /// minimap at the bottom left, or a variant with primary grid lines, grid
     /// snapping, pins set out from the edge, no node outline, Alt as the
     /// three-button-mouse emulation, other link and minimap sizes, the
-    /// minimap at the top right, and two attribute flags: node 2's input
-    /// makes its link on snapping, and a drag from node 5's input detaches
-    /// its link. Ctrl+click detaches links in both, as in the app.</summary>
+    /// minimap at the top right, and two attribute flags: node 2's input and
+    /// node 5's output make their links on snapping, and a drag from node 5's
+    /// input detaches its link. Ctrl+click detaches links in both, as in the
+    /// app.</summary>
     public enum Variant
     {
         Defaults,
@@ -90,6 +94,10 @@ public unsafe class NodeEditorOracleTests
         new(3, OutAttr(2), InAttr(5)),
     ];
 
+    /// <summary>The attribute flags on a node's output in a variant.</summary>
+    private static AttributeFlags OutFlags(int node, Variant variant) =>
+        variant == Variant.Snapping && node == 5 ? AttributeFlags.EnableLinkCreationOnSnap : AttributeFlags.None;
+
     /// <summary>The attribute flags on a node's input in a variant.</summary>
     private static AttributeFlags InFlags(int node, Variant variant) => variant != Variant.Snapping
         ? AttributeFlags.None
@@ -127,6 +135,18 @@ public unsafe class NodeEditorOracleTests
         }
 
         private void AddCable(int start, int end) => Cables[CableCount++] = new Cable(_nextCableId++, start, end);
+
+        /// <summary>Whether an input has its link already: the app, like
+        /// the editor's cable rules, takes one link per input and refuses
+        /// the rest.</summary>
+        private bool Fed(int input)
+        {
+            for (int i = 0; i < CableCount; i++)
+            {
+                if (Cables[i].End == input) return true;
+            }
+            return false;
+        }
 
         private void RemoveCable(int id)
         {
@@ -250,9 +270,12 @@ public unsafe class NodeEditorOracleTests
                     ButtonMin = ImGui.GetItemRectMin();
                     ButtonMax = ImGui.GetItemRectMax();
                 }
+                AttributeFlags outFlags = OutFlags(node.Id, Variant);
+                if (outFlags != AttributeFlags.None) PushAttributeFlag(outFlags);
                 BeginOutputAttribute(OutAttr(node.Id), node.Out);
                 ImGui.TextUnformatted("out >");
                 EndOutputAttribute();
+                if (outFlags != AttributeFlags.None) PopAttributeFlag();
                 EndNode();
                 if (node.Coloured)
                 {
@@ -283,7 +306,7 @@ public unsafe class NodeEditorOracleTests
             EndNodeEditor();
             // The app's part: keep the links as the library reports.
             if (LinkDestroyed(out int gone)) RemoveCable(gone);
-            if (LinkCreated(out int start, out int end)) AddCable(start, end);
+            if (LinkCreated(out int start, out int end) && !Fed(end)) AddCable(start, end);
             ImGui.End();
             ImGui.Render();
         }
@@ -556,6 +579,102 @@ public unsafe class NodeEditorOracleTests
             return NodeEditor.EvalCubicBezier(t, cb.P0, cb.P1, cb.P2, cb.P3);
         }
 
+        /// <summary>
+        /// A whole-pixel point (ImGui floors the mouse) below a link's lower
+        /// end, so outside the box round its four control points, yet nearer
+        /// the curve than the hover distance and clear of pins and nodes. The
+        /// link is hovered there only because imnodes grows that box by the
+        /// hover distance before it measures.
+        /// </summary>
+        public Vector2 BelowLink(int outAttr, int inAttr)
+        {
+            var (cb, style) = Curve(outAttr, inAttr);
+            Vector2 low = cb.P0.Y > cb.P3.Y ? cb.P0 : cb.P3;
+            float bottom = MathF.Max(MathF.Max(cb.P0.Y, cb.P1.Y), MathF.Max(cb.P2.Y, cb.P3.Y));
+            for (int dy = 1; dy < style.LinkHoverDistance; dy++)
+            {
+                for (int dx = -30; dx <= 30; dx++)
+                {
+                    var m = new Vector2(MathF.Floor(low.X) + dx, MathF.Floor(bottom) + dy);
+                    if (Clear(m, style) &&
+                        NodeEditor.GetDistanceToCubicBezier(m, cb, cb.NumSegments) < style.LinkHoverDistance - 0.5f)
+                    {
+                        return m;
+                    }
+                }
+            }
+            throw new InvalidOperationException($"no point below link {outAttr}>{inAttr}");
+        }
+
+        /// <summary>
+        /// A whole-pixel point beside a link's last straight segment, the one
+        /// into its input's pin: nearer that segment than the hover distance,
+        /// but farther than it from every other segment, and clear of pins and
+        /// nodes. Only the last segment can make the link hovered there.
+        /// </summary>
+        public Vector2 BesideLastSegment(int outAttr, int inAttr)
+        {
+            var (cb, style) = Curve(outAttr, inAttr);
+            int n = cb.NumSegments;
+            float step = 1.0f / n;
+            Vector2 At(int i) => NodeEditor.EvalCubicBezier(step * i, cb.P0, cb.P1, cb.P2, cb.P3);
+            float Distance(Vector2 m, int first, int last)
+            {
+                float best = float.MaxValue;
+                for (int i = first; i <= last; i++)
+                {
+                    Vector2 q = NodeEditor.LineClosestPoint(At(i - 1), At(i), m);
+                    best = MathF.Min(best, MathF.Sqrt(NodeEditor.LengthSqr(m - q)));
+                }
+                return best;
+            }
+            Vector2 mid = (At(n - 1) + At(n)) / 2;
+            for (int dy = -12; dy <= 12; dy++)
+            {
+                for (int dx = -12; dx <= 12; dx++)
+                {
+                    var m = new Vector2(MathF.Floor(mid.X) + dx, MathF.Floor(mid.Y) + dy);
+                    if (Clear(m, style) &&
+                        Distance(m, n, n) < style.LinkHoverDistance - 0.5f &&
+                        Distance(m, 1, n - 1) >= style.LinkHoverDistance + 0.5f)
+                    {
+                        return m;
+                    }
+                }
+            }
+            throw new InvalidOperationException($"no point beside the last segment of link {outAttr}>{inAttr}");
+        }
+
+        /// <summary>A link's curve as the port works it out, and the style.</summary>
+        private (NodeEditor.CubicBezier Curve, NodesStyle Style) Curve(int outAttr, int inAttr)
+        {
+            MakeCurrent();
+            var pins = NodeEditor.Editor.Pins;
+            var start = pins.Pool[ObjectPools.Find(pins, outAttr)];
+            var end = pins.Pool[ObjectPools.Find(pins, inAttr)];
+            var style = NodeEditor.GetStyle();
+            return (NodeEditor.GetCubicBezier(start.Pos, end.Pos, start.Type, style.LinkLineSegmentsPerLength), style);
+        }
+
+        /// <summary>Whether the mouse at <paramref name="m"/> would be over no
+        /// pin and no node (with a pixel to spare).</summary>
+        private bool Clear(Vector2 m, NodesStyle style)
+        {
+            var pins = NodeEditor.Editor.Pins;
+            float reach = style.PinHoverRadius + 1;
+            for (int i = 0; i < pins.Pool.Count; i++)
+            {
+                if (pins.InUse[i] && NodeEditor.LengthSqr(pins.Pool[i].Pos - m) < reach * reach) return false;
+            }
+            foreach (var node in Scene)
+            {
+                if (!Shown[node.Id]) continue;
+                var (min, max) = NodeRect(node.Id);
+                if (m.X >= min.X - 1 && m.Y >= min.Y - 1 && m.X <= max.X + 1 && m.Y <= max.Y + 1) return false;
+            }
+            return true;
+        }
+
         /// <summary>The minimap's rectangle, as the last frame laid it out.</summary>
         public (Vector2 Min, Vector2 Max) MiniMapRect()
         {
@@ -783,7 +902,22 @@ public unsafe class NodeEditorOracleTests
         // 10: over link 1 (node 1 to node 3), a little off its middle.
         Vector2 mid = default;
         yield return (10, 3, p => new Input((mid = p.CurvePoint(OutAttr(1), InAttr(3), 0.5f)) + new Vector2(0, 3)));
-        // 11: a click there selects link 1 alone.
+        // Below link 1's lower end: outside the box round its control points,
+        // but imnodes grows that box by the hover distance.
+        yield return (10, 3, p => new Input(p.BelowLink(OutAttr(1), InAttr(3))));
+        // Beside the last of link 1's straight segments, and only that one
+        // (the variant's links have few, long segments, so there is room).
+        if (variant == Variant.Snapping)
+        {
+            yield return (10, 3, p => new Input(p.BesideLastSegment(OutAttr(1), InAttr(3))));
+        }
+        // 11: a click on node 5's title selects it; then a click on link 1
+        // selects the link alone.
+        Vector2 title = default;
+        yield return (11, 2, p => new Input(title = p.NodeRect(5).Min + new Vector2(10, 6)));
+        yield return (11, 2, p => new Input(title, Left: true));
+        yield return (11, 2, p => new Input(title));
+        yield return (11, 2, p => new Input(mid + new Vector2(0, 3)));
         yield return (11, 2, p => new Input(mid + new Vector2(0, 3), Left: true));
         yield return (11, 3, p => new Input(mid + new Vector2(0, 3)));
         // 12: a box across link 1's middle, touching no node and neither end,
@@ -800,21 +934,34 @@ public unsafe class NodeEditorOracleTests
         yield return (13, 2, p => new Input(src = p.PinPos(OutAttr(3))));
         yield return (13, 2, p => new Input(src, Left: true));
         yield return (13, 2, p => new Input((src + (dst = p.PinPos(InAttr(2)))) / 2, Left: true));
+        // Over node 5's output on the way: an output doesn't take a link from
+        // an output, so the link doesn't snap to it.
+        yield return (13, 2, p => new Input(p.PinPos(OutAttr(5)), Left: true));
         yield return (13, 2, p => new Input(dst, Left: true));
         yield return (13, 2, p => new Input(dst + new Vector2(-30, 25), Left: true));
         yield return (13, 2, p => new Input(dst + new Vector2(1, 1), Left: true));
         yield return (13, 2, p => new Input(dst + new Vector2(1, 1)));
-        // From node 1's input to node 5's output: made all the same, output
-        // first.
+        // From node 1's input to node 5's output, off it and back: made all
+        // the same, output first (in the variant that output makes its link
+        // on snapping, so it is made, destroyed and made again).
         yield return (13, 2, p => new Input(src = p.PinPos(InAttr(1))));
         yield return (13, 2, p => new Input(src, Left: true));
         yield return (13, 2, p => new Input(dst = p.PinPos(OutAttr(5)), Left: true));
-        yield return (13, 2, p => new Input(dst));
+        yield return (13, 2, p => new Input(dst + new Vector2(30, 25), Left: true));
+        yield return (13, 2, p => new Input(dst + new Vector2(1, 1), Left: true));
+        yield return (13, 2, p => new Input(dst + new Vector2(1, 1)));
         // From node 2's input back to node 3's output: that link exists, so
         // it doesn't snap and is dropped.
         yield return (13, 2, p => new Input(src = p.PinPos(InAttr(2))));
         yield return (13, 2, p => new Input(src, Left: true));
         yield return (13, 2, p => new Input(dst = p.PinPos(OutAttr(3)), Left: true));
+        yield return (13, 2, p => new Input(dst));
+        // From node 5's output to node 2's input, which has its link: it
+        // snaps and is made (in the variant, on snapping), but the app takes
+        // one link per input and refuses it. Held there, then released.
+        yield return (13, 2, p => new Input(src = p.PinPos(OutAttr(5))));
+        yield return (13, 2, p => new Input(src, Left: true));
+        yield return (13, 3, p => new Input(dst = p.PinPos(InAttr(2)), Left: true));
         yield return (13, 2, p => new Input(dst));
         // From node 5's input, which has link 3 (in the variant the drag
         // detaches it), out of the canvas, so it auto-pans, and dropped on
@@ -898,12 +1045,17 @@ public unsafe class NodeEditorOracleTests
         Assert.True(Saw(5, "selected [3 2]", ", links []"), "the press on node 2 cleared the links\n" + all);
         Assert.True(Saw(9, "pin 31, active -1, ", ", link 1, "), "link 1 hovered with its pin\n" + all);
         Assert.True(Saw(10, "node -1, pin -1, ", ", link 1, "), "link 1 hovered by its middle\n" + all);
-        Assert.True(Saw(11, "selected []", ", link 1, links [1]"), "link 1 selected by a click\n" + all);
+        Assert.True(seen.Where(s => s.StartsWith("10|", StringComparison.Ordinal)).All(s => s.Contains("node -1, pin -1, ", StringComparison.Ordinal) && s.Contains(", link 1, ", StringComparison.Ordinal)),
+            "link 1 hovered below its end and beside its last segment\n" + all);
+        Assert.True(Saw(11, "selected [5]"), "node 5 selected by a click on its title\n" + all);
+        Assert.True(Saw(11, "selected []", ", link 1, links [1]"), "link 1 selected by a click, and node 5 no longer\n" + all);
         Assert.True(Saw(12, ", links []") && Saw(12, "selected []", ", link -1, links [1]"), "link 1 box-selected alone\n" + all);
         Assert.True(Saw(13, "started 33"), "a link started at node 3's output\n" + all);
         Assert.True(Saw(13, "created 3.33>2.21" + (snapping ? " snap" : ",")), "node 3 to node 2 made\n" + all);
-        Assert.True(Saw(13, "created 5.53>1.11,"), "node 5 to node 1 made from the input\n" + all);
+        Assert.True(Saw(13, "created 5.53>1.11" + (snapping ? " snap" : ",")), "node 5 to node 1 made from the input\n" + all);
+        Assert.True(!snapping || Saw(13, "destroyed 6,"), "node 5 to node 1, made on snapping, destroyed off the pin\n" + all);
         Assert.True(Saw(13, "dropped 21/21"), "the duplicate dropped\n" + all);
+        Assert.True(Saw(13, "created 5.53>2.21" + (snapping ? " snap" : ",")), "node 5 to node 2 made, for the app to refuse\n" + all);
         Assert.True(snapping ? Saw(13, "destroyed 4,") && Saw(13, "destroyed 3,") && Saw(13, "dropped 23/-1")
                              : Saw(13, "dropped 51/51"), "the drag from node 5's input dropped on the minimap\n" + all);
         Assert.True(Saw(14, $"destroyed {(snapping ? 5 : 4)},") && Saw(14, "dropped 33/-1"), "detached with Ctrl at a pin\n" + all);
@@ -921,24 +1073,28 @@ public unsafe class NodeEditorOracleTests
     /// <summary>
     /// Once warm, a frame of the port allocates nothing on the managed heap
     /// (the plan's rule for the port, as ImGui's own frames): the script runs
-    /// three times, and the third time round, with every pool, list and map
+    /// five times, and in the last two, with every pool, list and map
     /// already grown, the frames themselves add no bytes. Each pass starts
     /// from the scene's first links again; nodes come and go, and links are
-    /// made and destroyed, so freed slots are reused too. Two passes warm it:
-    /// the second's first frame still grows the link pool, since the links
-    /// the first pass made hold their slots until that frame ends. The mouse
-    /// is worked out outside the measured frame (that uses LINQ).
+    /// made and destroyed, so freed slots are reused too. Three passes warm
+    /// it: at a pass's first frame the links the pass before made still hold
+    /// their slots, and the order the pool hands freed slots back in depends
+    /// on what came before, so the link pool reaches its largest at the start
+    /// of the second pass in one variant and of the third in the other (one
+    /// slot, 160 B), and grows no more after. The mouse is worked out outside
+    /// the measured frame (that uses LINQ).
     /// </summary>
     [Theory]
     [InlineData(Variant.Defaults)]
     [InlineData(Variant.Snapping)]
     public void WarmFramesOfThePortAllocateNothing(Variant variant)
     {
+        const int WarmPasses = 3, MeasuredPasses = 2;
         using var port = new PortSide(variant);
         long warm = 0;
         int frames = 0;
         var where = new List<string>();
-        for (int pass = 0; pass < 3; pass++)
+        for (int pass = 0; pass < WarmPasses + MeasuredPasses; pass++)
         {
             port.ResetCables();
             foreach (var (phase, count, input) in Script(variant))
@@ -949,16 +1105,16 @@ public unsafe class NodeEditorOracleTests
                     long before = GC.GetAllocatedBytesForCurrentThread();
                     port.Frame(step, phase);
                     long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-                    if (pass == 2)
+                    if (pass >= WarmPasses)
                     {
                         warm += bytes;
-                        if (bytes != 0) where.Add($"frame {frames} (phase {phase}, mouse {step}): {bytes} B");
+                        if (bytes != 0) where.Add($"pass {pass}, frame {frames} (phase {phase}, mouse {step}): {bytes} B");
                         frames++;
                     }
                 }
             }
         }
-        Assert.True(frames > 80, $"the third pass ran {frames} frames");
+        Assert.True(frames > 160, $"the measured passes ran {frames} frames");
         Assert.True(warm == 0, $"{warm} B in warm frames:\n" + string.Join('\n', where));
     }
 }
