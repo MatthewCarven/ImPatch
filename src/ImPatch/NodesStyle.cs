@@ -157,8 +157,10 @@ public sealed class NodesStyle
 
         // Not in imnodes. One outline for links of any colour has to show
         // against the canvas, so it is light on this dark one: a link as dark
-        // as the canvas keeps a visible edge.
+        // as the canvas keeps a visible edge. The same in every state.
         c[(int)NodesCol.LinkOutline] = Col32(200, 200, 200, 200);
+        c[(int)NodesCol.LinkOutlineHovered] = c[(int)NodesCol.LinkOutline];
+        c[(int)NodesCol.LinkOutlineSelected] = c[(int)NodesCol.LinkOutline];
     }
 
     /// <summary>imnodes' <c>StyleColorsClassic</c>. As in imnodes, it leaves
@@ -198,8 +200,11 @@ public sealed class NodesStyle
         c[(int)NodesCol.MiniMapCanvas] = Col32(200, 200, 200, 25);
         c[(int)NodesCol.MiniMapCanvasOutline] = Col32(200, 200, 200, 200);
 
-        // Not in imnodes: light, on the same dark canvas as the dark preset.
+        // Not in imnodes: light, on the same dark canvas as the dark preset,
+        // in every state.
         c[(int)NodesCol.LinkOutline] = Col32(200, 200, 200, 200);
+        c[(int)NodesCol.LinkOutlineHovered] = c[(int)NodesCol.LinkOutline];
+        c[(int)NodesCol.LinkOutlineSelected] = c[(int)NodesCol.LinkOutline];
     }
 
     /// <summary>imnodes' <c>StyleColorsLight</c>. As in imnodes, it leaves
@@ -243,8 +248,10 @@ public sealed class NodesStyle
         c[(int)NodesCol.MiniMapCanvasOutline] = Col32(200, 200, 200, 200);
 
         // Not in imnodes: dark, on this light canvas, so a link as light as
-        // the canvas keeps a visible edge.
+        // the canvas keeps a visible edge, in every state.
         c[(int)NodesCol.LinkOutline] = Col32(60, 60, 60, 200);
+        c[(int)NodesCol.LinkOutlineHovered] = c[(int)NodesCol.LinkOutline];
+        c[(int)NodesCol.LinkOutlineSelected] = c[(int)NodesCol.LinkOutline];
     }
 }
 

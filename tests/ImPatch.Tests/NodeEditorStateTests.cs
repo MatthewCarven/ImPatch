@@ -83,10 +83,15 @@ public class NodeEditorStateTests
     public void AContextStartsWithTheDarkColours() => WithContext(_ =>
     {
         uint[] c = NodeEditor.GetStyle().Colors;
-        // imnodes' 29, then the library's own link outline.
-        Assert.Equal(30, c.Length);
+        // imnodes' 29, then the library's own link outlines: one, and one
+        // per state (plan step W2), the same colour in every state.
+        Assert.Equal(32, c.Length);
         Assert.Equal(NodesCol.MiniMapCanvasOutline + 1, NodesCol.LinkOutline);
+        Assert.Equal(NodesCol.LinkOutline + 1, NodesCol.LinkOutlineHovered);
+        Assert.Equal(NodesCol.LinkOutline + 2, NodesCol.LinkOutlineSelected);
         Assert.Equal(0xC8C8C8C8u, c[(int)NodesCol.LinkOutline]);
+        Assert.Equal(0xC8C8C8C8u, c[(int)NodesCol.LinkOutlineHovered]);
+        Assert.Equal(0xC8C8C8C8u, c[(int)NodesCol.LinkOutlineSelected]);
         Assert.Equal(0xFF323232u, c[(int)NodesCol.NodeBackground]);
         Assert.Equal(0xFF7A4A29u, c[(int)NodesCol.TitleBar]);
         Assert.Equal(0xC8E0853Du, c[(int)NodesCol.Link]);
@@ -115,10 +120,14 @@ public class NodeEditorStateTests
         // The link outline, the library's own: light on the classic preset's
         // dark canvas, dark on the light preset's light one.
         Assert.Equal(0xC8C8C8C8u, style.Colors[(int)NodesCol.LinkOutline]);
+        Assert.Equal(0xC8C8C8C8u, style.Colors[(int)NodesCol.LinkOutlineHovered]);
+        Assert.Equal(0xC8C8C8C8u, style.Colors[(int)NodesCol.LinkOutlineSelected]);
         NodeEditor.StyleColorsLight(style);
         Assert.Equal(0x12345678u, style.Colors[(int)NodesCol.MiniMapNodeBackgroundHovered]);
         Assert.Equal(0xFFE1E1E1u, style.Colors[(int)NodesCol.GridBackground]);
         Assert.Equal(0xC83C3C3Cu, style.Colors[(int)NodesCol.LinkOutline]);
+        Assert.Equal(0xC83C3C3Cu, style.Colors[(int)NodesCol.LinkOutlineHovered]);
+        Assert.Equal(0xC83C3C3Cu, style.Colors[(int)NodesCol.LinkOutlineSelected]);
 
         // The current style is the default destination.
         NodeEditor.StyleColorsLight();

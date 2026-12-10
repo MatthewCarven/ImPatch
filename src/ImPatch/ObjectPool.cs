@@ -103,11 +103,11 @@ internal sealed class PinData : PoolObject
     }
 }
 
-/// <summary>A link's colours, taken from the style at <c>Link</c>.
-/// <see cref="Outline"/> is not in imnodes.</summary>
+/// <summary>A link's colours, taken from the style at <c>Link</c>. The
+/// outlines, one per state, are not in imnodes.</summary>
 internal struct LinkColorStyle
 {
-    public uint Base, Hovered, Selected, Outline;
+    public uint Base, Hovered, Selected, Outline, OutlineHovered, OutlineSelected;
 }
 
 /// <summary>A link's widths, taken from the style at <c>Link</c>, as a

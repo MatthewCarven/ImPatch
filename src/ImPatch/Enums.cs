@@ -6,7 +6,8 @@ namespace CSharpSynthRack.Nodes;
 
 /// <summary>The colours in <see cref="NodesStyle.Colors"/> (imnodes'
 /// <c>ImNodesCol_</c>), in imnodes' order, then this library's own
-/// (<see cref="LinkOutline"/>).</summary>
+/// (<see cref="LinkOutline"/>, <see cref="LinkOutlineHovered"/>,
+/// <see cref="LinkOutlineSelected"/>).</summary>
 public enum NodesCol
 {
     NodeBackground = 0,
@@ -44,6 +45,17 @@ public enum NodesCol
     /// per link at <see cref="NodeEditor.Link"/>, as the link colours are.
     /// Not in imnodes.</summary>
     LinkOutline,
+
+    /// <summary>The outline of a hovered link, so an outline can suit the
+    /// link's hover colour as <see cref="LinkOutline"/> suits its own. Taken
+    /// per link at <see cref="NodeEditor.Link"/>; the presets give it
+    /// <see cref="LinkOutline"/>'s colour. Not in imnodes.</summary>
+    LinkOutlineHovered,
+
+    /// <summary>The outline of a selected link (as
+    /// <see cref="LinkOutlineHovered"/> for <see cref="LinkSelected"/>). Not
+    /// in imnodes.</summary>
+    LinkOutlineSelected,
     Count,
 }
 

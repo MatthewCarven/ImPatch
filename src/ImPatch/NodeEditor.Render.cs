@@ -295,21 +295,26 @@ public static partial class NodeEditor
             return;
         }
 
+        // The outline follows the state as the colour does (not in imnodes,
+        // which had no outline), so it can suit each state's colour.
         uint linkColor = link.ColorStyle.Base;
+        uint outlineColor = link.ColorStyle.Outline;
         if (editor.SelectedLinkIndices.Contains(linkIdx))
         {
             linkColor = link.ColorStyle.Selected;
+            outlineColor = link.ColorStyle.OutlineSelected;
         }
         else if (linkHovered)
         {
             linkColor = link.ColorStyle.Hovered;
+            outlineColor = link.ColorStyle.OutlineHovered;
         }
 
         DrawLinkCurve(
             cubicBezier,
             linkColor,
             link.LayoutStyle.Thickness,
-            link.ColorStyle.Outline,
+            outlineColor,
             link.LayoutStyle.OutlineThickness);
     }
 

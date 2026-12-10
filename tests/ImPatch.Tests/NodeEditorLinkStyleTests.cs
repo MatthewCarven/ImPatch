@@ -39,6 +39,7 @@ public sealed class NodeEditorLinkStyleTests
     private static readonly uint OutlineA = Col(5, 250, 250), OutlineB = Col(250, 6, 250);
     private static readonly uint StyleOutline = Col(120, 7, 60), StyleLink = Col(60, 120, 8);
     private static readonly uint MiniMapLink = Col(9, 60, 120);
+    private static readonly uint OutlineHoverA = Col(11, 130, 70), OutlineSelectA = Col(70, 12, 130);
 
     // ----- thickness per link -----
 
@@ -191,6 +192,53 @@ public sealed class NodeEditorLinkStyleTests
     }
 
     /// <summary>
+    /// Each state takes its own outline colour (plan step W2), as it takes
+    /// its own colour: the outline pushed for hovering shows only while the
+    /// link is hovered, the one for selection only while it is selected, each
+    /// at the same width; the link's own outline otherwise. So an app can give
+    /// a black link that turns grey on hover a light outline at rest and a dark
+    /// one hovered.
+    /// </summary>
+    [Fact]
+    public void EachStateTakesItsOwnOutline()
+    {
+        using var bench = Bench.Row();
+        bench.Looks[1] = new Look(LinkA, Thickness: 5f, Outline: OutlineA, OutlineThickness: 2f, Hovered: HoverA, Selected: SelectA,
+            OutlineHovered: OutlineHoverA, OutlineSelected: OutlineSelectA);
+        bench.Frame(Rest, false);
+        bench.Frame(Rest, false);
+        Band rest = bench.Band(OutlineA);
+        Assert.True(rest.Count > 0, "the link's outline drew nothing at rest");
+        Assert.Equal(0, bench.Band(OutlineHoverA).Count);
+        Assert.Equal(0, bench.Band(OutlineSelectA).Count);
+        Vector2 middle = bench.Middle(1);
+
+        bench.Frame(middle, false);
+        Band hovered = bench.Band(OutlineHoverA);
+        Assert.True(bench.Band(HoverA).Count > 0, "the link was not drawn hovered");
+        Assert.True(hovered.Count > 0, "the hovered link's outline is not the hover outline");
+        Assert.Equal(0, bench.Band(OutlineA).Count);
+        Assert.Equal(0, bench.Band(OutlineSelectA).Count);
+        Assert.Equal(rest.Height, hovered.Height, Tolerance);
+        Assert.True(hovered.Last < bench.Band(HoverA).First, "the hover outline was drawn over the link");
+
+        bench.Frame(middle, true);
+        bench.Frame(middle, false);
+        bench.Frame(Rest, false);
+        Band selected = bench.Band(OutlineSelectA);
+        Assert.True(bench.Band(SelectA).Count > 0, "the link was not drawn selected");
+        Assert.True(selected.Count > 0, "the selected link's outline is not the selection outline");
+        Assert.Equal(0, bench.Band(OutlineA).Count);
+        Assert.Equal(0, bench.Band(OutlineHoverA).Count);
+        Assert.Equal(rest.Height, selected.Height, Tolerance);
+
+        // Selected and hovered: selection wins, as it does for the colour.
+        bench.Frame(middle, false);
+        Assert.True(bench.Band(OutlineSelectA).Count > 0 && bench.Band(OutlineHoverA).Count == 0,
+            "a selected link under the mouse lost its selection outline");
+    }
+
+    /// <summary>
     /// The link being made is drawn when the editor ends, in the style as it
     /// is then: its colour, thickness and outline.
     /// </summary>
@@ -238,7 +286,8 @@ public sealed class NodeEditorLinkStyleTests
         using var bench = Bench.Row();
         NodeEditor.GetStyle().LinkOutlineThickness = 1f;
         bench.MiniMap = true;
-        bench.Looks[1] = new Look(LinkA, Thickness: 4f, Outline: OutlineA, OutlineThickness: 1f, Hovered: HoverA, Selected: SelectA);
+        bench.Looks[1] = new Look(LinkA, Thickness: 4f, Outline: OutlineA, OutlineThickness: 1f, Hovered: HoverA, Selected: SelectA,
+            OutlineHovered: OutlineHoverA, OutlineSelected: OutlineSelectA);
         bench.Looks[2] = new Look(LinkB, Thickness: 2f, Outline: OutlineB, OutlineThickness: 2f);
         bench.Frame(Rest, false);
         bench.Frame(Rest, false);
@@ -264,11 +313,11 @@ public sealed class NodeEditorLinkStyleTests
     }
 
     /// <summary>How a link is submitted: its colours, and the thickness,
-    /// outline colour and outline thickness pushed around it (none when
+    /// outline colours and outline thickness pushed around it (none when
     /// null).</summary>
     private readonly record struct Look(
         uint Color, float? Thickness = null, uint? Outline = null, float? OutlineThickness = null,
-        uint? Hovered = null, uint? Selected = null);
+        uint? Hovered = null, uint? Selected = null, uint? OutlineHovered = null, uint? OutlineSelected = null);
 
     /// <summary>The vertices of one colour (alpha aside, so the fringe counts
     /// too): how many, their extent, and where the first and last fall in
@@ -407,7 +456,10 @@ public sealed class NodeEditorLinkStyleTests
                 if (look.Outline is uint outline)
                 {
                     NodeEditor.PushColorStyle(NodesCol.LinkOutline, outline);
-                    pushedColours++;
+                    // One outline in every state, unless a state has its own.
+                    NodeEditor.PushColorStyle(NodesCol.LinkOutlineHovered, look.OutlineHovered ?? outline);
+                    NodeEditor.PushColorStyle(NodesCol.LinkOutlineSelected, look.OutlineSelected ?? outline);
+                    pushedColours += 3;
                 }
                 if (look.Thickness is float thickness)
                 {
