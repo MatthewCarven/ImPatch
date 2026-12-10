@@ -5,7 +5,8 @@
 namespace CSharpSynthRack.Nodes;
 
 /// <summary>The colours in <see cref="NodesStyle.Colors"/> (imnodes'
-/// <c>ImNodesCol_</c>), in imnodes' order.</summary>
+/// <c>ImNodesCol_</c>), in imnodes' order, then this library's own
+/// (<see cref="LinkOutline"/>).</summary>
 public enum NodesCol
 {
     NodeBackground = 0,
@@ -37,11 +38,18 @@ public enum NodesCol
     MiniMapLinkSelected,
     MiniMapCanvas,
     MiniMapCanvasOutline,
+
+    /// <summary>The outline drawn round a link, under it, when its
+    /// <see cref="NodesStyleVar.LinkOutlineThickness"/> is above zero. Taken
+    /// per link at <see cref="NodeEditor.Link"/>, as the link colours are.
+    /// Not in imnodes.</summary>
+    LinkOutline,
     Count,
 }
 
 /// <summary>The style values <see cref="NodeEditor.PushStyleVar(NodesStyleVar, float)"/>
-/// can change (imnodes' <c>ImNodesStyleVar_</c>). <see cref="NodePadding"/>,
+/// can change (imnodes' <c>ImNodesStyleVar_</c>, then this library's own,
+/// <see cref="LinkOutlineThickness"/>). <see cref="NodePadding"/>,
 /// <see cref="MiniMapPadding"/> and <see cref="MiniMapOffset"/> are vectors;
 /// the rest are floats.</summary>
 public enum NodesStyleVar
@@ -50,6 +58,11 @@ public enum NodesStyleVar
     NodeCornerRounding,
     NodePadding,
     NodeBorderThickness,
+
+    /// <summary>A link's thickness, taken per link at
+    /// <see cref="NodeEditor.Link"/>, so a value pushed around one link draws
+    /// that link alone thicker or thinner. imnodes read it once for every
+    /// link when the editor ended.</summary>
     LinkThickness,
     LinkLineSegmentsPerLength,
     LinkHoverDistance,
@@ -61,6 +74,11 @@ public enum NodesStyleVar
     PinOffset,
     MiniMapPadding,
     MiniMapOffset,
+
+    /// <summary>How far a link's outline shows on each side of it, taken per
+    /// link at <see cref="NodeEditor.Link"/>. Zero, the default, draws no
+    /// outline. Not in imnodes.</summary>
+    LinkOutlineThickness,
     Count,
 }
 

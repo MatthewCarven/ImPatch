@@ -42,6 +42,17 @@ namespace CSharpSynthRack.Nodes;
 /// while a press begun on it is held, not whenever the canvas has the focus,
 /// so a press on another window lying over the canvas stays that
 /// window's.</para>
+/// <para>Beyond imnodes, the wire looks (plan steps W1 on). Each link takes
+/// its thickness when it is submitted, as it takes its colours, so a
+/// <see cref="PushStyleVar(NodesStyleVar, float)"/> of
+/// <see cref="NodesStyleVar.LinkThickness"/> around <see cref="Link"/> styles
+/// that link alone (imnodes read the thickness once, for every link, when
+/// the editor ended). And a link can have an outline, drawn under it in a
+/// colour of its own (<see cref="NodesStyleVar.LinkOutlineThickness"/>,
+/// <see cref="NodesCol.LinkOutline"/>), so a link the colour of the canvas
+/// still shows. The defaults draw no outline, and a style left alone
+/// between the links and <see cref="EndNodeEditor"/> draws as imnodes
+/// did.</para>
 /// </remarks>
 public static partial class NodeEditor
 {

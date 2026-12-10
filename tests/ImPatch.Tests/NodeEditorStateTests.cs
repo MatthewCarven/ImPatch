@@ -66,6 +66,8 @@ public class NodeEditorStateTests
             (4f, 7f, 9.5f, 1f, 10f, 0f, new Vector2(8, 8), new Vector2(4, 4)),
             (s.PinCircleRadius, s.PinQuadSideLength, s.PinTriangleSideLength, s.PinLineThickness,
                 s.PinHoverRadius, s.PinOffset, s.MiniMapPadding, s.MiniMapOffset));
+        // The library's own: no link outline, as imnodes.
+        Assert.Equal(0f, s.LinkOutlineThickness);
         Assert.Equal(NodesStyleFlags.NodeOutline | NodesStyleFlags.GridLines, s.Flags);
 
         NodesIO io = NodeEditor.GetIO();
@@ -81,7 +83,10 @@ public class NodeEditorStateTests
     public void AContextStartsWithTheDarkColours() => WithContext(_ =>
     {
         uint[] c = NodeEditor.GetStyle().Colors;
-        Assert.Equal(29, c.Length);
+        // imnodes' 29, then the library's own link outline.
+        Assert.Equal(30, c.Length);
+        Assert.Equal(NodesCol.MiniMapCanvasOutline + 1, NodesCol.LinkOutline);
+        Assert.Equal(0xC8C8C8C8u, c[(int)NodesCol.LinkOutline]);
         Assert.Equal(0xFF323232u, c[(int)NodesCol.NodeBackground]);
         Assert.Equal(0xFF7A4A29u, c[(int)NodesCol.TitleBar]);
         Assert.Equal(0xC8E0853Du, c[(int)NodesCol.Link]);
@@ -107,9 +112,13 @@ public class NodeEditorStateTests
         Assert.Equal(0x12345678u, style.Colors[(int)NodesCol.MiniMapNodeBackgroundHovered]);
         Assert.Equal(0xFFF0C8C8u, style.Colors[(int)NodesCol.MiniMapNodeBackgroundSelected]);
         Assert.Equal(0x64FFFFFFu, style.Colors[(int)NodesCol.MiniMapLink]);
+        // The link outline, the library's own: light on the classic preset's
+        // dark canvas, dark on the light preset's light one.
+        Assert.Equal(0xC8C8C8C8u, style.Colors[(int)NodesCol.LinkOutline]);
         NodeEditor.StyleColorsLight(style);
         Assert.Equal(0x12345678u, style.Colors[(int)NodesCol.MiniMapNodeBackgroundHovered]);
         Assert.Equal(0xFFE1E1E1u, style.Colors[(int)NodesCol.GridBackground]);
+        Assert.Equal(0xC83C3C3Cu, style.Colors[(int)NodesCol.LinkOutline]);
 
         // The current style is the default destination.
         NodeEditor.StyleColorsLight();
@@ -145,6 +154,10 @@ public class NodeEditorStateTests
         Assert.Equal(0f, s.PinOffset);
         NodeEditor.PopStyleVar(2);
         Assert.Equal((3f, new Vector2(8, 8)), (s.LinkThickness, s.NodePadding));
+        NodeEditor.PushStyleVar(NodesStyleVar.LinkOutlineThickness, 1.5f);
+        Assert.Equal(1.5f, s.LinkOutlineThickness);
+        NodeEditor.PopStyleVar();
+        Assert.Equal(0f, s.LinkOutlineThickness);
 
         // Every variable has a home of the right kind.
         for (var v = NodesStyleVar.GridSpacing; v < NodesStyleVar.Count; v++)

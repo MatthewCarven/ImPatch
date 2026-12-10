@@ -476,14 +476,14 @@ public static partial class NodeEditor
                     : g.MousePos;
 
                 CubicBezier cubicBezier = GetCubicBezier(startPos, endPos, startPin.Type, g.Style.LinkLineSegmentsPerLength);
-                g.CanvasDrawList.AddBezierCubic(
-                    cubicBezier.P0,
-                    cubicBezier.P1,
-                    cubicBezier.P2,
-                    cubicBezier.P3,
+                // The link being made in the style as it is now, when the
+                // editor ends, outline included.
+                DrawLinkCurve(
+                    cubicBezier,
                     g.Style.Colors[(int)NodesCol.Link],
                     g.Style.LinkThickness,
-                    cubicBezier.NumSegments);
+                    g.Style.Colors[(int)NodesCol.LinkOutline],
+                    g.Style.LinkOutlineThickness);
 
                 bool linkCreationOnSnap =
                     g.HoveredPinIdx != -1 &&

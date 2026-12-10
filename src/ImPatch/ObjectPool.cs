@@ -103,17 +103,27 @@ internal sealed class PinData : PoolObject
     }
 }
 
-/// <summary>A link's colours, taken from the style at <c>Link</c>.</summary>
+/// <summary>A link's colours, taken from the style at <c>Link</c>.
+/// <see cref="Outline"/> is not in imnodes.</summary>
 internal struct LinkColorStyle
 {
-    public uint Base, Hovered, Selected;
+    public uint Base, Hovered, Selected, Outline;
 }
 
-/// <summary>imnodes' <c>ImLinkData</c>.</summary>
+/// <summary>A link's widths, taken from the style at <c>Link</c>, as a
+/// node's layout values are at <c>BeginNode</c>. Not in imnodes, which read
+/// the thickness from the style when the editor ended.</summary>
+internal struct LinkLayoutStyle
+{
+    public float Thickness, OutlineThickness;
+}
+
+/// <summary>imnodes' <c>ImLinkData</c>, with the link's widths.</summary>
 internal sealed class LinkData : PoolObject
 {
     public int StartPinIdx, EndPinIdx;
     public LinkColorStyle ColorStyle;
+    public LinkLayoutStyle LayoutStyle;
 
     public override void Construct(int id)
     {
@@ -121,6 +131,7 @@ internal sealed class LinkData : PoolObject
         StartPinIdx = 0;
         EndPinIdx = 0;
         ColorStyle = default;
+        LayoutStyle = default;
     }
 }
 

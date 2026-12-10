@@ -23,9 +23,21 @@ public sealed class NodesStyle
     public Vector2 NodePadding = new(8f, 8f);
     public float NodeBorderThickness = 1f;
 
+    /// <summary>A link's thickness. Each link takes the value current at its
+    /// <see cref="NodeEditor.Link"/> call (imnodes read one value for every
+    /// link when the editor ended); the link being made, and the minimap's
+    /// scale of each link, follow suit.</summary>
     public float LinkThickness = 3f;
     public float LinkLineSegmentsPerLength = 0.1f;
     public float LinkHoverDistance = 10f;
+
+    /// <summary>How far a link's outline (<see cref="NodesCol.LinkOutline"/>)
+    /// shows on each side of it: the outline is the link's curve drawn
+    /// <c>2 × LinkOutlineThickness</c> wider, under the link. Taken per link
+    /// at <see cref="NodeEditor.Link"/>; the link being made takes the value
+    /// current when the editor ends. Zero, the default, draws none, as
+    /// imnodes. Not in imnodes.</summary>
+    public float LinkOutlineThickness;
 
     /// <summary>The radius of <see cref="PinShape.Circle"/> and <see cref="PinShape.CircleFilled"/>.</summary>
     public float PinCircleRadius = 4f;
@@ -76,6 +88,7 @@ public sealed class NodesStyle
             case NodesStyleVar.PinLineThickness: return ref PinLineThickness;
             case NodesStyleVar.PinHoverRadius: return ref PinHoverRadius;
             case NodesStyleVar.PinOffset: return ref PinOffset;
+            case NodesStyleVar.LinkOutlineThickness: return ref LinkOutlineThickness;
             default:
                 found = false;
                 return ref GridSpacing;
@@ -141,6 +154,11 @@ public sealed class NodesStyle
         c[(int)NodesCol.MiniMapLinkSelected] = c[(int)NodesCol.LinkSelected];
         c[(int)NodesCol.MiniMapCanvas] = Col32(200, 200, 200, 25);
         c[(int)NodesCol.MiniMapCanvasOutline] = Col32(200, 200, 200, 200);
+
+        // Not in imnodes. One outline for links of any colour has to show
+        // against the canvas, so it is light on this dark one: a link as dark
+        // as the canvas keeps a visible edge.
+        c[(int)NodesCol.LinkOutline] = Col32(200, 200, 200, 200);
     }
 
     /// <summary>imnodes' <c>StyleColorsClassic</c>. As in imnodes, it leaves
@@ -179,6 +197,9 @@ public sealed class NodesStyle
         c[(int)NodesCol.MiniMapLinkSelected] = c[(int)NodesCol.LinkSelected];
         c[(int)NodesCol.MiniMapCanvas] = Col32(200, 200, 200, 25);
         c[(int)NodesCol.MiniMapCanvasOutline] = Col32(200, 200, 200, 200);
+
+        // Not in imnodes: light, on the same dark canvas as the dark preset.
+        c[(int)NodesCol.LinkOutline] = Col32(200, 200, 200, 200);
     }
 
     /// <summary>imnodes' <c>StyleColorsLight</c>. As in imnodes, it leaves
@@ -220,6 +241,10 @@ public sealed class NodesStyle
         c[(int)NodesCol.MiniMapLinkSelected] = c[(int)NodesCol.LinkSelected];
         c[(int)NodesCol.MiniMapCanvas] = Col32(200, 200, 200, 25);
         c[(int)NodesCol.MiniMapCanvasOutline] = Col32(200, 200, 200, 200);
+
+        // Not in imnodes: dark, on this light canvas, so a link as light as
+        // the canvas keeps a visible edge.
+        c[(int)NodesCol.LinkOutline] = Col32(60, 60, 60, 200);
     }
 }
 

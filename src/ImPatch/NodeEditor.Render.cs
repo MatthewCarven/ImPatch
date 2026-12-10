@@ -305,13 +305,45 @@ public static partial class NodeEditor
             linkColor = link.ColorStyle.Hovered;
         }
 
-        g.CanvasDrawList.AddBezierCubic(
+        DrawLinkCurve(
+            cubicBezier,
+            linkColor,
+            link.LayoutStyle.Thickness,
+            link.ColorStyle.Outline,
+            link.LayoutStyle.OutlineThickness);
+    }
+
+    /// <summary>
+    /// Draws a link's curve at its thickness, over its outline when it has
+    /// one: the same curve, in the outline colour, wider by the outline's
+    /// thickness on each side (not in imnodes, which drew the curve alone,
+    /// at the style's thickness). Each link is drawn whole, outline then
+    /// curve, so a link crossing an earlier one crosses that one's curve
+    /// with its outline too.
+    /// </summary>
+    private static void DrawLinkCurve(
+        in CubicBezier cubicBezier, uint color, float thickness, uint outlineColor, float outlineThickness)
+    {
+        ImDrawListPtr drawList = G.CanvasDrawList;
+        if (outlineThickness > 0f)
+        {
+            drawList.AddBezierCubic(
+                cubicBezier.P0,
+                cubicBezier.P1,
+                cubicBezier.P2,
+                cubicBezier.P3,
+                outlineColor,
+                thickness + 2f * outlineThickness,
+                cubicBezier.NumSegments);
+        }
+
+        drawList.AddBezierCubic(
             cubicBezier.P0,
             cubicBezier.P1,
             cubicBezier.P2,
             cubicBezier.P3,
-            linkColor,
-            g.Style.LinkThickness,
+            color,
+            thickness,
             cubicBezier.NumSegments);
     }
 }

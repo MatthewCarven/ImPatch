@@ -468,10 +468,16 @@ public static unsafe partial class NodeEditor
 
     /// <summary>
     /// Submits a link from one attribute's pin to another's, drawn under the
-    /// nodes in the current link colours. Call between the nodes and
-    /// <see cref="EndNodeEditor"/>, every frame the link should exist: the
-    /// app keeps its links, and a link not submitted is forgotten.
+    /// nodes in the current link colours, thickness and outline. Call between
+    /// the nodes and <see cref="EndNodeEditor"/>, every frame the link should
+    /// exist: the app keeps its links, and a link not submitted is forgotten.
     /// </summary>
+    /// <remarks>The link takes <see cref="NodesStyle.LinkThickness"/>,
+    /// <see cref="NodesStyle.LinkOutlineThickness"/> and
+    /// <see cref="NodesCol.LinkOutline"/> as they are now, as it takes its
+    /// colours, so a <see cref="PushStyleVar(NodesStyleVar, float)"/> around
+    /// this call styles this link alone. imnodes read the thickness when the
+    /// editor ended, for every link at once, and had no outline.</remarks>
     public static void Link(int id, int startAttributeId, int endAttributeId)
     {
         NodesContext g = G;
@@ -485,6 +491,9 @@ public static unsafe partial class NodeEditor
         link.ColorStyle.Base = g.Style.Colors[(int)NodesCol.Link];
         link.ColorStyle.Hovered = g.Style.Colors[(int)NodesCol.LinkHovered];
         link.ColorStyle.Selected = g.Style.Colors[(int)NodesCol.LinkSelected];
+        link.ColorStyle.Outline = g.Style.Colors[(int)NodesCol.LinkOutline];
+        link.LayoutStyle.Thickness = g.Style.LinkThickness;
+        link.LayoutStyle.OutlineThickness = g.Style.LinkOutlineThickness;
 
         // Check if this link was created by the current link event
         ref LinkCreationState creation = ref editor.ClickInteraction.LinkCreation;

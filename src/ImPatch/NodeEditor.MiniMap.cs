@@ -194,13 +194,16 @@ public static unsafe partial class NodeEditor
         uint linkColor = g.Style.Colors[
             editor.SelectedLinkIndices.Contains(linkIdx) ? (int)NodesCol.MiniMapLinkSelected : (int)NodesCol.MiniMapLink];
 
+        // The link's own thickness, scaled (imnodes scaled the style's, read
+        // here, for every link). No outline: the minimap draws every link in
+        // one colour, at a fraction of a pixel's outline.
         g.CanvasDrawList.AddBezierCubic(
             cubicBezier.P0,
             cubicBezier.P1,
             cubicBezier.P2,
             cubicBezier.P3,
             linkColor,
-            g.Style.LinkThickness * editor.MiniMapScaling,
+            link.LayoutStyle.Thickness * editor.MiniMapScaling,
             cubicBezier.NumSegments);
     }
 
