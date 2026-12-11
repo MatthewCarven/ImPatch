@@ -45,6 +45,8 @@ public static unsafe partial class NodeEditor
         g.HoveredLinkPointIdx = -1;
         g.HoveredLooseEnd = false;
         g.LinkPointEdits.Clear();
+        g.NextLinkLabel = null;
+        g.NextPinLabel = null;
 
         g.NodeIndicesOverlappingWithMouse.Clear();
 
@@ -202,7 +204,9 @@ public static unsafe partial class NodeEditor
             }
         }
 
-        // The dots branches hang from, over the links (plan step W6).
+        // The links' labels, over the links (plan step W7), and the dots
+        // branches hang from over both (plan step W6).
+        DrawLinkLabels(editor);
         DrawJunctionDots(editor);
 
         // Render the click interaction UI elements (partial links, box selector) on top of everything
@@ -480,6 +484,7 @@ public static unsafe partial class NodeEditor
         pin.Flags = g.CurrentAttributeFlags;
         pin.ColorStyle.Background = g.Style.Colors[(int)NodesCol.Pin];
         pin.ColorStyle.Hovered = g.Style.Colors[(int)NodesCol.PinHovered];
+        TakePinLabel(pin);
     }
 
     private static void EndPinAttribute()
@@ -587,6 +592,7 @@ public static unsafe partial class NodeEditor
         link.LayoutStyle.Thickness = g.Style.LinkThickness;
         link.LayoutStyle.OutlineThickness = g.Style.LinkOutlineThickness;
         link.HasJunction = false; // set again by the overloads that take a junction (plan step W6)
+        TakeLinkLabel(link);
 
         link.Points.Clear();
         link.Points.AddRange(points);

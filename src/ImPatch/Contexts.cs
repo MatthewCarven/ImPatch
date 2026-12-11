@@ -239,6 +239,16 @@ public sealed class NodesContext
     /// build its curve (plan step W4). Keeps its capacity.</summary>
     internal readonly List<Vector2> KnotScratch = [];
 
+    /// <summary>The label the next link or loose link submitted takes, or
+    /// null (<c>SetNextLinkLabel</c>, plan step W7; not in imnodes). Taken
+    /// and cleared by that link, and cleared at <c>BeginNodeEditor</c>.</summary>
+    internal string? NextLinkLabel;
+
+    /// <summary>The label the next pin attribute begun takes, or null
+    /// (<c>SetNextPinLabel</c>, plan step W7; not in imnodes). Taken and
+    /// cleared by that pin, and cleared at <c>BeginNodeEditor</c>.</summary>
+    internal string? NextPinLabel;
+
     /// <summary>The minimap's window had the mouse this frame (set as the
     /// minimap is drawn): a press there moves the view and keeps a held
     /// link. Not in imnodes.</summary>

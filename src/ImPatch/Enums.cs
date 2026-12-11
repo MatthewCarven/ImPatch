@@ -56,6 +56,19 @@ public enum NodesCol
     /// <see cref="LinkOutlineHovered"/> for <see cref="LinkSelected"/>). Not
     /// in imnodes.</summary>
     LinkOutlineSelected,
+
+    /// <summary>The text of a link's label
+    /// (<see cref="NodeEditor.SetNextLinkLabel"/>), on a tag in the link's
+    /// colour for its state. Taken per link at <see cref="NodeEditor.Link"/>,
+    /// as the link colours are, so an app can push one that reads on each
+    /// link's colour. Not in imnodes.</summary>
+    LinkLabelText,
+
+    /// <summary>The text of a pin's label
+    /// (<see cref="NodeEditor.SetNextPinLabel"/>), on a tag in the pin's
+    /// colour for its state. Taken per pin as the attribute begins, as the
+    /// pin colours are. Not in imnodes.</summary>
+    PinLabelText,
     Count,
 }
 

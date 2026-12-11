@@ -70,6 +70,23 @@ public sealed class NodesStyle
     /// in imnodes.</summary>
     public float JunctionDotRadius = 5f;
 
+    /// <summary>The size of the text of link and pin labels
+    /// (<see cref="NodeEditor.SetNextLinkLabel"/>, <see cref="NodeEditor.SetNextPinLabel"/>),
+    /// in screen pixels, so a label stays legible at any zoom an app gives
+    /// its nodes; 0, the default, takes ImGui's current font size when the
+    /// editor ends. Read when the editor ends, for every label (plan step
+    /// W7). Not in imnodes.</summary>
+    public float LabelFontSize;
+
+    /// <summary>The room round a label's text inside its tag, each side
+    /// (screen pixels; plan step W7). Not in imnodes.</summary>
+    public Vector2 LabelPadding = new(3f, 1f);
+
+    /// <summary>How far a pin's label tag starts from the pin's centre, on
+    /// the side away from its node (screen pixels; plan step W7). Not in
+    /// imnodes.</summary>
+    public float PinLabelOffset = 8f;
+
     /// <summary>The radius of <see cref="PinShape.Circle"/> and <see cref="PinShape.CircleFilled"/>.</summary>
     public float PinCircleRadius = 4f;
 
@@ -197,6 +214,11 @@ public sealed class NodesStyle
         c[(int)NodesCol.LinkOutline] = Col32(200, 200, 200, 200);
         c[(int)NodesCol.LinkOutlineHovered] = c[(int)NodesCol.LinkOutline];
         c[(int)NodesCol.LinkOutlineSelected] = c[(int)NodesCol.LinkOutline];
+
+        // Not in imnodes: labels (plan step W7), white on the tags this
+        // preset's blue links and pins make.
+        c[(int)NodesCol.LinkLabelText] = Col32(255, 255, 255, 255);
+        c[(int)NodesCol.PinLabelText] = Col32(255, 255, 255, 255);
     }
 
     /// <summary>imnodes' <c>StyleColorsClassic</c>. As in imnodes, it leaves
@@ -241,6 +263,10 @@ public sealed class NodesStyle
         c[(int)NodesCol.LinkOutline] = Col32(200, 200, 200, 200);
         c[(int)NodesCol.LinkOutlineHovered] = c[(int)NodesCol.LinkOutline];
         c[(int)NodesCol.LinkOutlineSelected] = c[(int)NodesCol.LinkOutline];
+
+        // Not in imnodes: labels (plan step W7), white, as on the dark preset.
+        c[(int)NodesCol.LinkLabelText] = Col32(255, 255, 255, 255);
+        c[(int)NodesCol.PinLabelText] = Col32(255, 255, 255, 255);
     }
 
     /// <summary>imnodes' <c>StyleColorsLight</c>. As in imnodes, it leaves
@@ -288,6 +314,11 @@ public sealed class NodesStyle
         c[(int)NodesCol.LinkOutline] = Col32(60, 60, 60, 200);
         c[(int)NodesCol.LinkOutlineHovered] = c[(int)NodesCol.LinkOutline];
         c[(int)NodesCol.LinkOutlineSelected] = c[(int)NodesCol.LinkOutline];
+
+        // Not in imnodes: labels (plan step W7), dark on the pale tags this
+        // light preset's colours make.
+        c[(int)NodesCol.LinkLabelText] = Col32(30, 30, 30, 255);
+        c[(int)NodesCol.PinLabelText] = Col32(30, 30, 30, 255);
     }
 }
 

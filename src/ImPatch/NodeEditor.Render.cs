@@ -200,6 +200,7 @@ public static partial class NodeEditor
         }
 
         DrawPinShape(pin.Pos, pin, pinColor);
+        DrawPinLabel(pin, pinColor); // plan step W7; not in imnodes
     }
 
     private static void DrawNode(EditorContext editor, int nodeIdx)

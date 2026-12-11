@@ -97,6 +97,16 @@ internal sealed class PinData : PoolObject
     public AttributeFlags Flags;
     public PinColorStyle ColorStyle;
 
+    /// <summary>The pin's label this frame, or null, and its text colour,
+    /// both taken as the attribute begins (plan step W7; not in imnodes).</summary>
+    public string? Label;
+    public uint LabelTextColor;
+
+    /// <summary>Where the label's tag was drawn this frame, in screen space,
+    /// valid while <see cref="LabelDrawn"/>.</summary>
+    public Rect LabelRect;
+    public bool LabelDrawn;
+
     public override void Construct(int id)
     {
         Id = id;
@@ -107,6 +117,10 @@ internal sealed class PinData : PoolObject
         Pos = default;
         Flags = AttributeFlags.None;
         ColorStyle = default;
+        Label = null;
+        LabelTextColor = 0;
+        LabelRect = default;
+        LabelDrawn = false;
     }
 }
 
@@ -164,6 +178,16 @@ internal sealed class LinkData : PoolObject
     /// working out <see cref="TrunkIdx"/>.</summary>
     public int TrunkCandidate = -1;
 
+    /// <summary>The link's label this frame, or null, and its text colour,
+    /// both taken at each submission (plan step W7; not in imnodes).</summary>
+    public string? Label;
+    public uint LabelTextColor;
+
+    /// <summary>Where the label's tag was drawn this frame, in screen space,
+    /// valid while <see cref="LabelDrawn"/>.</summary>
+    public Rect LabelRect;
+    public bool LabelDrawn;
+
     public override void Construct(int id)
     {
         Id = id;
@@ -177,6 +201,10 @@ internal sealed class LinkData : PoolObject
         Junction = default;
         TrunkIdx = -1;
         TrunkCandidate = -1;
+        Label = null;
+        LabelTextColor = 0;
+        LabelRect = default;
+        LabelDrawn = false;
     }
 }
 
