@@ -69,6 +69,13 @@ public enum NodesCol
     /// colour for its state. Taken per pin as the attribute begins, as the
     /// pin colours are. Not in imnodes.</summary>
     PinLabelText,
+
+    /// <summary>The outline round a pin's label tag,
+    /// <see cref="NodesStyle.PinLabelOutlineThickness"/> each side, so the
+    /// tag stands off the links leaving its pin, which are often the pin's
+    /// colour too. Taken per pin as the attribute begins. Not in
+    /// imnodes.</summary>
+    PinLabelOutline,
     Count,
 }
 

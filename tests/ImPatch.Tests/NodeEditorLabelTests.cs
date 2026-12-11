@@ -30,6 +30,7 @@ public sealed class NodeEditorLabelTests
     private const uint TextColour = 0xFF10F0F0, OtherTextColour = 0xFFF010F0, StyleTextColour = 0xFF0A0A0A;
 
     private const uint PinColour = 0xFF20C0A0, PinHoveredColour = 0xFFA0F020, PinTextColour = 0xFF6010B0;
+    private const uint PinOutlineColour = 0xFF40A0F0, OtherPinOutline = 0xFF904010;
 
     private static int In(int node) => node * 10;
 
@@ -435,7 +436,7 @@ public sealed class NodeEditorLabelTests
 
     /// <summary>A pin's tag is in the pin's colour for its state (hovered
     /// with its pin), with its text in the label colour the pin was begun
-    /// with; with no outline.</summary>
+    /// with.</summary>
     [Fact]
     public void APinsTagIsInThePinsColourWithItsOwnTextColour()
     {
@@ -453,6 +454,29 @@ public sealed class NodeEditorLabelTests
         Assert.True(bench.PinHovered);
         Assert.True(bench.InPinTagTop(PinHoveredColour, Out(1)) > 0, "the hovered pin's tag");
         Assert.Equal(0, bench.InPinTagTop(PinColour, Out(1)));
+    }
+
+    /// <summary>A pin's tag stands on its outline, in the outline colour the
+    /// pin was begun with, <see cref="NodesStyle.PinLabelOutlineThickness"/>
+    /// each side; at 0 it has none.</summary>
+    [Fact]
+    public void APinsTagHasAnOutlineOfItsOwn()
+    {
+        using var bench = new Bench { Capture = true };
+        bench.PinLabels[Out(1)] = "3";
+        bench.PinLabels[Out(4)] = "2";
+        bench.PinOutlineColours[Out(4)] = OtherPinOutline;
+        bench.Settle();
+        Assert.True(bench.AbovePinTag(PinOutlineColour, Out(1)) > 0, "no outline round the pin's tag");
+        Assert.True(bench.AbovePinTag(OtherPinOutline, Out(4)) > 0, "not the outline pushed as the pin began");
+        Assert.Equal(0, bench.AbovePinTag(PinOutlineColour, Out(4)));
+        Assert.True(bench.InPinTagTop(PinColour, Out(1)) > 0, "the tag's fill is not over its outline");
+
+        bench.Style.PinLabelOutlineThickness = 0f;
+        bench.Settle();
+        Assert.Equal(0, bench.AbovePinTag(PinOutlineColour, Out(1)));
+        Assert.Equal(0, bench.AbovePinTag(OtherPinOutline, Out(4)));
+        Assert.Equal(0, bench.CountIn(PinOutlineColour, Vector2.Zero, new Vector2(800, 600)));
     }
 
     /// <summary>A pin label is taken by the next pin begun only, and left
@@ -562,6 +586,10 @@ public sealed class NodeEditorLabelTests
         /// <summary>A label colour pushed for a pin as its attribute
         /// begins, by attribute.</summary>
         public readonly Dictionary<int, uint> PinTextColours = new(16);
+
+        /// <summary>A tag outline colour pushed for a pin as its attribute
+        /// begins, by attribute.</summary>
+        public readonly Dictionary<int, uint> PinOutlineColours = new(16);
 
         public readonly List<(Vector2 Pos, uint Col)> Vertices = [];
 
@@ -701,11 +729,13 @@ public sealed class NodeEditorLabelTests
 
         /// <summary>Vertices of the colour in the 3 px just above a tag: its
         /// outline, when it has one.</summary>
-        public int AboveTag(uint colour, int id)
-        {
-            var (min, max) = TagRect(id);
-            return CountIn(colour, new Vector2(min.X - 3f, min.Y - 3.5f), new Vector2(max.X + 3f, min.Y - 0.75f));
-        }
+        public int AboveTag(uint colour, int id) => Above(colour, TagRect(id));
+
+        /// <summary>The same above a pin's tag.</summary>
+        public int AbovePinTag(uint colour, int attribute) => Above(colour, PinTagRect(attribute));
+
+        private int Above(uint colour, (Vector2 Min, Vector2 Max) tag) =>
+            CountIn(colour, new Vector2(tag.Min.X - 3f, tag.Min.Y - 3.5f), new Vector2(tag.Max.X + 3f, tag.Min.Y - 0.75f));
 
         public int CountIn(uint colour, Vector2 min, Vector2 max)
         {
@@ -751,6 +781,7 @@ public sealed class NodeEditorLabelTests
             nodesIo.EditableLinkPoints = true;
             NodeEditor.GetStyle().Colors[(int)NodesCol.LinkLabelText] = UseStyleTextColour ? StyleTextColour : TextColour;
             NodeEditor.GetStyle().Colors[(int)NodesCol.PinLabelText] = PinTextColour;
+            NodeEditor.GetStyle().Colors[(int)NodesCol.PinLabelOutline] = PinOutlineColour;
             ImGui.SetNextWindowPos(HostPos);
             ImGui.SetNextWindowSize(HostSize);
             ImGui.Begin("host",
@@ -822,7 +853,10 @@ public sealed class NodeEditorLabelTests
             if (PinLabels.TryGetValue(In(id), out string? inLabel)) NodeEditor.SetNextPinLabel(inLabel);
             bool inColour = PinTextColours.TryGetValue(In(id), out uint inText);
             if (inColour) NodeEditor.PushColorStyle(NodesCol.PinLabelText, inText);
+            bool inOutline = PinOutlineColours.TryGetValue(In(id), out uint inEdge);
+            if (inOutline) NodeEditor.PushColorStyle(NodesCol.PinLabelOutline, inEdge);
             NodeEditor.BeginInputAttribute(In(id));
+            if (inOutline) NodeEditor.PopColorStyle();
             if (inColour) NodeEditor.PopColorStyle();
             ImGui.TextUnformatted("< in");
             NodeEditor.EndInputAttribute();
@@ -835,7 +869,10 @@ public sealed class NodeEditorLabelTests
             if (PinLabels.TryGetValue(Out(id), out string? outLabel)) NodeEditor.SetNextPinLabel(outLabel);
             bool outColour = PinTextColours.TryGetValue(Out(id), out uint outText);
             if (outColour) NodeEditor.PushColorStyle(NodesCol.PinLabelText, outText);
+            bool outOutline = PinOutlineColours.TryGetValue(Out(id), out uint outEdge);
+            if (outOutline) NodeEditor.PushColorStyle(NodesCol.PinLabelOutline, outEdge);
             NodeEditor.BeginOutputAttribute(Out(id));
+            if (outOutline) NodeEditor.PopColorStyle();
             if (outColour) NodeEditor.PopColorStyle();
             ImGui.TextUnformatted("out >");
             NodeEditor.EndOutputAttribute();

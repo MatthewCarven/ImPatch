@@ -85,18 +85,21 @@ public class NodeEditorStateTests
         uint[] c = NodeEditor.GetStyle().Colors;
         // imnodes' 29, then the library's own link outlines: one, and one
         // per state (plan step W2), the same colour in every state; then the
-        // label texts (plan step W7), white on this preset's blue tags.
-        Assert.Equal(34, c.Length);
+        // label texts (plan step W7), white on this preset's blue tags, and
+        // the pin tags' near-black outline.
+        Assert.Equal(35, c.Length);
         Assert.Equal(NodesCol.MiniMapCanvasOutline + 1, NodesCol.LinkOutline);
         Assert.Equal(NodesCol.LinkOutline + 1, NodesCol.LinkOutlineHovered);
         Assert.Equal(NodesCol.LinkOutline + 2, NodesCol.LinkOutlineSelected);
         Assert.Equal(NodesCol.LinkOutlineSelected + 1, NodesCol.LinkLabelText);
         Assert.Equal(NodesCol.LinkLabelText + 1, NodesCol.PinLabelText);
+        Assert.Equal(NodesCol.PinLabelText + 1, NodesCol.PinLabelOutline);
         Assert.Equal(0xC8C8C8C8u, c[(int)NodesCol.LinkOutline]);
         Assert.Equal(0xC8C8C8C8u, c[(int)NodesCol.LinkOutlineHovered]);
         Assert.Equal(0xC8C8C8C8u, c[(int)NodesCol.LinkOutlineSelected]);
         Assert.Equal(0xFFFFFFFFu, c[(int)NodesCol.LinkLabelText]);
         Assert.Equal(0xFFFFFFFFu, c[(int)NodesCol.PinLabelText]);
+        Assert.Equal(0xFF141414u, c[(int)NodesCol.PinLabelOutline]);
         Assert.Equal(0xFF323232u, c[(int)NodesCol.NodeBackground]);
         Assert.Equal(0xFF7A4A29u, c[(int)NodesCol.TitleBar]);
         Assert.Equal(0xC8E0853Du, c[(int)NodesCol.Link]);
@@ -128,9 +131,11 @@ public class NodeEditorStateTests
         Assert.Equal(0xC8C8C8C8u, style.Colors[(int)NodesCol.LinkOutlineHovered]);
         Assert.Equal(0xC8C8C8C8u, style.Colors[(int)NodesCol.LinkOutlineSelected]);
         // The label texts (plan step W7): white on the classic preset, dark
-        // grey on the light one's pale tags.
+        // grey on the light one's pale tags; the pin tags' outline
+        // near-black, white on the light one.
         Assert.Equal(0xFFFFFFFFu, style.Colors[(int)NodesCol.LinkLabelText]);
         Assert.Equal(0xFFFFFFFFu, style.Colors[(int)NodesCol.PinLabelText]);
+        Assert.Equal(0xFF141414u, style.Colors[(int)NodesCol.PinLabelOutline]);
         NodeEditor.StyleColorsLight(style);
         Assert.Equal(0x12345678u, style.Colors[(int)NodesCol.MiniMapNodeBackgroundHovered]);
         Assert.Equal(0xFFE1E1E1u, style.Colors[(int)NodesCol.GridBackground]);
@@ -139,6 +144,7 @@ public class NodeEditorStateTests
         Assert.Equal(0xC83C3C3Cu, style.Colors[(int)NodesCol.LinkOutlineSelected]);
         Assert.Equal(0xFF1E1E1Eu, style.Colors[(int)NodesCol.LinkLabelText]);
         Assert.Equal(0xFF1E1E1Eu, style.Colors[(int)NodesCol.PinLabelText]);
+        Assert.Equal(0xFFFFFFFFu, style.Colors[(int)NodesCol.PinLabelOutline]);
 
         // The current style is the default destination.
         NodeEditor.StyleColorsLight();
@@ -147,7 +153,7 @@ public class NodeEditorStateTests
 
     /// <summary>The labels' style values (plan step W7): the font size 0
     /// (ImGui's own), 3 by 1 px of padding, the pin's tag 8 px from its
-    /// centre.</summary>
+    /// centre with a 1 px outline.</summary>
     [Fact]
     public void TheLabelStyleValuesHaveTheirDefaults() => WithContext(_ =>
     {
@@ -155,6 +161,7 @@ public class NodeEditorStateTests
         Assert.Equal(0f, style.LabelFontSize);
         Assert.Equal(new Vector2(3f, 1f), style.LabelPadding);
         Assert.Equal(8f, style.PinLabelOffset);
+        Assert.Equal(1f, style.PinLabelOutlineThickness);
     });
 
     [Fact]

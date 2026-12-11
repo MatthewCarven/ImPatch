@@ -14,7 +14,8 @@
 // link's outline, with its text in NodesCol.LinkLabelText, and keeps its
 // size in screen pixels at any zoom (NodesStyle.LabelFontSize). A pin's tag
 // sits beside the pin, on the side away from its node, in the pin's colour
-// for its state. Labels take no mouse: a press on one reaches what is under
+// for its state, over an outline (NodesCol.PinLabelOutline) that keeps it
+// apart from the links leaving the pin. Labels take no mouse: a press on one reaches what is under
 // it.
 
 using System.Numerics;
@@ -101,6 +102,7 @@ public static partial class NodeEditor
         pin.Label = g.NextPinLabel;
         g.NextPinLabel = null;
         pin.LabelTextColor = g.Style.Colors[(int)NodesCol.PinLabelText];
+        pin.LabelOutlineColor = g.Style.Colors[(int)NodesCol.PinLabelOutline];
         pin.LabelDrawn = false;
     }
 
@@ -228,7 +230,9 @@ public static partial class NodeEditor
     /// <see cref="NodesStyle.PinLabelOffset"/> from its centre on the side
     /// away from its node (right of an output, left of an input), centred on
     /// its line, in <paramref name="pinColor"/>, the pin's colour for its
-    /// state.</summary>
+    /// state, over its outline (<see cref="NodesStyle.PinLabelOutlineThickness"/>
+    /// each side), which keeps it apart from the links leaving the
+    /// pin.</summary>
     private static void DrawPinLabel(PinData pin, uint pinColor)
     {
         if (pin.Label is null)
@@ -240,7 +244,7 @@ public static partial class NodeEditor
         float left = pin.Type == AttributeType.Input ? pin.Pos.X - offset - size.X : pin.Pos.X + offset;
         Vector2 min = Floor(new Vector2(left, pin.Pos.Y - 0.5f * size.Y));
         Rect tag = new(min, min + size);
-        DrawLabelTag(tag, pin.Label, pinColor, 0u, 0f, pin.LabelTextColor);
+        DrawLabelTag(tag, pin.Label, pinColor, pin.LabelOutlineColor, G.Style.PinLabelOutlineThickness, pin.LabelTextColor);
         pin.LabelRect = tag;
         pin.LabelDrawn = true;
     }

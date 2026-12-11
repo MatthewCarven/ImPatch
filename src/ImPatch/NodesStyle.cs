@@ -87,6 +87,12 @@ public sealed class NodesStyle
     /// imnodes.</summary>
     public float PinLabelOffset = 8f;
 
+    /// <summary>How far a pin's label tag's outline
+    /// (<see cref="NodesCol.PinLabelOutline"/>) shows each side of it, none
+    /// at 0 (screen pixels; read when the editor ends; plan step W7). Not in
+    /// imnodes.</summary>
+    public float PinLabelOutlineThickness = 1f;
+
     /// <summary>The radius of <see cref="PinShape.Circle"/> and <see cref="PinShape.CircleFilled"/>.</summary>
     public float PinCircleRadius = 4f;
 
@@ -219,6 +225,7 @@ public sealed class NodesStyle
         // preset's blue links and pins make.
         c[(int)NodesCol.LinkLabelText] = Col32(255, 255, 255, 255);
         c[(int)NodesCol.PinLabelText] = Col32(255, 255, 255, 255);
+        c[(int)NodesCol.PinLabelOutline] = Col32(20, 20, 20, 255);
     }
 
     /// <summary>imnodes' <c>StyleColorsClassic</c>. As in imnodes, it leaves
@@ -267,6 +274,7 @@ public sealed class NodesStyle
         // Not in imnodes: labels (plan step W7), white, as on the dark preset.
         c[(int)NodesCol.LinkLabelText] = Col32(255, 255, 255, 255);
         c[(int)NodesCol.PinLabelText] = Col32(255, 255, 255, 255);
+        c[(int)NodesCol.PinLabelOutline] = Col32(20, 20, 20, 255);
     }
 
     /// <summary>imnodes' <c>StyleColorsLight</c>. As in imnodes, it leaves
@@ -319,6 +327,7 @@ public sealed class NodesStyle
         // light preset's colours make.
         c[(int)NodesCol.LinkLabelText] = Col32(30, 30, 30, 255);
         c[(int)NodesCol.PinLabelText] = Col32(30, 30, 30, 255);
+        c[(int)NodesCol.PinLabelOutline] = Col32(255, 255, 255, 255);
     }
 }
 

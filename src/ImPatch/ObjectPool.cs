@@ -97,10 +97,12 @@ internal sealed class PinData : PoolObject
     public AttributeFlags Flags;
     public PinColorStyle ColorStyle;
 
-    /// <summary>The pin's label this frame, or null, and its text colour,
-    /// both taken as the attribute begins (plan step W7; not in imnodes).</summary>
+    /// <summary>The pin's label this frame, or null, its text colour and
+    /// its tag's outline colour, all taken as the attribute begins (plan step
+    /// W7; not in imnodes).</summary>
     public string? Label;
     public uint LabelTextColor;
+    public uint LabelOutlineColor;
 
     /// <summary>Where the label's tag was drawn this frame, in screen space,
     /// valid while <see cref="LabelDrawn"/>.</summary>
@@ -119,6 +121,7 @@ internal sealed class PinData : PoolObject
         ColorStyle = default;
         Label = null;
         LabelTextColor = 0;
+        LabelOutlineColor = 0;
         LabelRect = default;
         LabelDrawn = false;
     }
