@@ -90,6 +90,19 @@ public sealed class NodesStyle
     /// </summary>
     public float LinkSlack;
 
+    /// <summary>How long a swinging link (<see cref="NodesIO.SwingingLinks"/>,
+    /// plan step W9) takes to swing to and fro, in seconds: each point of its
+    /// rope is pulled back towards its place on the curve by a spring with
+    /// this period. Read when the editor ends; below 0.05, 0.05. Not in
+    /// imnodes.</summary>
+    public float LinkSwingPeriod = 0.8f;
+
+    /// <summary>How fast a swinging link (plan step W9) dies down: the time,
+    /// in seconds, in which its points' speed falls to about a third (1/e)
+    /// with nothing pulling them; 0 stops a swing at once. Read when the
+    /// editor ends. Not in imnodes.</summary>
+    public float LinkSwingFade = 0.3f;
+
     /// <summary>The size of the text of link and pin labels
     /// (<see cref="NodeEditor.SetNextLinkLabel"/>, <see cref="NodeEditor.SetNextPinLabel"/>),
     /// in screen pixels, so a label stays legible at any zoom an app gives
@@ -464,6 +477,32 @@ public sealed class NodesIO
     /// modifier. <see cref="ModifierKey.None"/>, the default, is off.
     /// </summary>
     public ModifierKey LinkBranchModifier;
+
+    /// <summary>
+    /// Links that swing (plan step W9; not in imnodes). On, a link that
+    /// hangs (<see cref="NodesStyle.LinkSlack"/> above zero; a taut one has
+    /// nothing to swing) is a rope between its knots (its pins or free end,
+    /// its bend points, a branch's dot, none of which swing): when they move
+    /// it is left behind and swings, pulled back towards the curve it hangs
+    /// in (<see cref="NodesStyle.LinkSwingPeriod"/>) and dying down
+    /// (<see cref="NodesStyle.LinkSwingFade"/>), until it rests on that curve
+    /// exactly. The link being made swings behind the mouse, and goes on
+    /// swinging as the link it becomes. Hover, the box selector, the minimap,
+    /// a point added or a branch begun, and a label all follow it as it
+    /// swings. A pan never swings links; an app that zooms by moving its
+    /// nodes calls <see cref="NodeEditor.CarryLinkSwing"/> as it does. Links
+    /// new to the editor start at rest. Off, the default, links hang still,
+    /// exactly as before.
+    /// </summary>
+    public bool SwingingLinks;
+
+    /// <summary>How far the ropes step each frame, in seconds
+    /// (<see cref="SwingingLinks"/>): 1/60 by default, a fixed step, so the
+    /// same frames give the same picture every time, and real time on a 60 Hz
+    /// display. Never ImGui's measured frame time unless the app sets it so.
+    /// Taken as at most 1/20; 0 (or less) holds every swing still. Not in
+    /// imnodes.</summary>
+    public float LinkSwingStep = 1f / 60f;
 
     /// <summary>Whether a modifier is held, as imnodes reads its
     /// <c>bool*</c>: <see cref="ModifierKey.None"/> is never held.</summary>

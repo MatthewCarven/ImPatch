@@ -192,11 +192,19 @@ internal sealed class LinkData : PoolObject
     public Rect LabelRect;
     public bool LabelDrawn;
 
+    /// <summary>The link's rope, while links swing (plan step W9; not in
+    /// imnodes): made with the slot, kept with its buffers when the slot is
+    /// reused, and starting at rest for each new link. The link being made
+    /// takes it when the link is pulled off a pin, and hands one over when it
+    /// is made.</summary>
+    public LinkRope Rope = new();
+
     public override void Construct(int id)
     {
         Id = id;
         StartPinIdx = 0;
         EndPinIdx = 0;
+        Rope.Forget();
         LooseEnd = default;
         ColorStyle = default;
         LayoutStyle = default;

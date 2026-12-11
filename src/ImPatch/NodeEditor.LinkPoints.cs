@@ -91,13 +91,14 @@ public static partial class NodeEditor
     /// As <see cref="GetLinkPiece(ReadOnlySpan{Vector2}, int, float)"/>, the
     /// curve leaving its first knot on <paramref name="startWay"/> rather than
     /// level: a branch leaves its dot on the way its trunk runs there (plan
-    /// step W6). With <paramref name="slack"/> above zero the piece sags by
-    /// its own horizontal span (<see cref="SagFor"/>, plan step W8): each
-    /// piece hangs between its two knots as a cable between two pegs, and
-    /// still leaves and reaches them on the same ways.
+    /// step W6). With its slack above zero the piece sags by its own
+    /// horizontal span (<see cref="SagFor"/>, plan step W8): each piece hangs
+    /// between its two knots as a cable between two pegs, and still leaves
+    /// and reaches them on the same ways. With its rope swinging (W9), it
+    /// swings, its knots staying put.
     /// </summary>
     internal static CubicBezier GetLinkPiece(
-        ReadOnlySpan<Vector2> knots, int piece, float lineSegmentsPerLength, Vector2 startWay, float slack = 0f)
+        ReadOnlySpan<Vector2> knots, int piece, float lineSegmentsPerLength, Vector2 startWay, LinkHang hang = default)
     {
         Vector2 p0 = knots[piece], p3 = knots[piece + 1];
         float length = MathF.Sqrt(LengthSqr(p3 - p0));
@@ -110,7 +111,12 @@ public static partial class NodeEditor
         cubicBezier.P2 = p3 - t3 * handle;
         cubicBezier.P3 = p3;
         cubicBezier.NumSegments = Math.Max((int)(length * lineSegmentsPerLength), 1);
-        cubicBezier.Sag = SagFor(MathF.Abs(p3.X - p0.X), slack);
+        cubicBezier.Sag = SagFor(MathF.Abs(p3.X - p0.X), hang.Slack);
+        cubicBezier.Swing = null;
+        cubicBezier.SwingAt = 0;
+        cubicBezier.SwingScale = 0f;
+        cubicBezier.SwingReach = 0f;
+        SetSwing(ref cubicBezier, hang, piece, knots.Length - 1);
         return cubicBezier;
     }
 
@@ -143,13 +149,13 @@ public static partial class NodeEditor
     /// box round a piece's control points, grown by the hover distance,
     /// first); <see cref="float.MaxValue"/> where no piece's box holds
     /// it.</summary>
-    private static float GetDistanceToLinkPath(ReadOnlySpan<Vector2> knots, Vector2 startWay, float slack, Vector2 pos)
+    private static float GetDistanceToLinkPath(ReadOnlySpan<Vector2> knots, Vector2 startWay, LinkHang hang, Vector2 pos)
     {
         float lineSegmentsPerLength = G.Style.LinkLineSegmentsPerLength;
         float smallest = float.MaxValue;
         for (int i = 0; i + 1 < knots.Length; ++i)
         {
-            CubicBezier piece = GetLinkPiece(knots, i, lineSegmentsPerLength, startWay, slack);
+            CubicBezier piece = GetLinkPiece(knots, i, lineSegmentsPerLength, startWay, hang);
             if (!GetContainingRectForCubicBezier(piece).Contains(pos))
             {
                 continue;
@@ -165,8 +171,9 @@ public static partial class NodeEditor
 
     /// <summary>Whether the box selector touches the curve through the
     /// knots: a knot inside it, or a segment of a piece whose control points'
-    /// box (reaching down as far as the piece sags) it overlaps.</summary>
-    private static bool RectangleOverlapsLinkPath(Rect rectangle, ReadOnlySpan<Vector2> knots, Vector2 startWay, float slack)
+    /// box (reaching down as far as the piece sags, and out as far as it
+    /// swings) it overlaps.</summary>
+    private static bool RectangleOverlapsLinkPath(Rect rectangle, ReadOnlySpan<Vector2> knots, Vector2 startWay, LinkHang hang)
     {
         for (int i = 0; i < knots.Length; ++i)
         {
@@ -179,13 +186,13 @@ public static partial class NodeEditor
         float lineSegmentsPerLength = G.Style.LinkLineSegmentsPerLength;
         for (int i = 0; i + 1 < knots.Length; ++i)
         {
-            CubicBezier piece = GetLinkPiece(knots, i, lineSegmentsPerLength, startWay, slack);
+            CubicBezier piece = GetLinkPiece(knots, i, lineSegmentsPerLength, startWay, hang);
             Rect hull = new(piece.P0, piece.P0);
             hull.Add(piece.P1);
             hull.Add(piece.P2);
             hull.Add(piece.P3);
             hull.Max.Y += piece.Sag;
-            hull.Expand(1f);
+            hull.Expand(1f + piece.SwingReach);
             if (rectangle.Overlaps(hull) && RectangleOverlapsBezier(rectangle, piece))
             {
                 return true;
@@ -202,23 +209,23 @@ public static partial class NodeEditor
     /// seam.</summary>
     private static void DrawLinkPath(
         ReadOnlySpan<Vector2> knots, Vector2 startWay, uint color, float thickness, uint outlineColor, float outlineThickness,
-        float lineSegmentsPerLength, float slack)
+        float lineSegmentsPerLength, LinkHang hang)
     {
         if (outlineThickness > 0f)
         {
-            StrokeLinkPath(knots, startWay, outlineColor, thickness + 2f * outlineThickness, lineSegmentsPerLength, slack);
+            StrokeLinkPath(knots, startWay, outlineColor, thickness + 2f * outlineThickness, lineSegmentsPerLength, hang);
         }
-        StrokeLinkPath(knots, startWay, color, thickness, lineSegmentsPerLength, slack);
+        StrokeLinkPath(knots, startWay, color, thickness, lineSegmentsPerLength, hang);
     }
 
     private static void StrokeLinkPath(
-        ReadOnlySpan<Vector2> knots, Vector2 startWay, uint color, float thickness, float lineSegmentsPerLength, float slack)
+        ReadOnlySpan<Vector2> knots, Vector2 startWay, uint color, float thickness, float lineSegmentsPerLength, LinkHang hang)
     {
         ImDrawListPtr drawList = G.CanvasDrawList;
         drawList.PathLineTo(knots[0]);
         for (int i = 0; i + 1 < knots.Length; ++i)
         {
-            CubicBezier piece = GetLinkPiece(knots, i, lineSegmentsPerLength, startWay, slack);
+            CubicBezier piece = GetLinkPiece(knots, i, lineSegmentsPerLength, startWay, hang);
             PathCurveTo(drawList, piece);
         }
         drawList.PathStroke(color, ImDrawFlags.None, thickness);
@@ -260,7 +267,7 @@ public static partial class NodeEditor
         Vector2 startWay = HangFromJunction(editor, link, knots);
         DrawLinkPath(
             knots, startWay, color, link.LayoutStyle.Thickness, outlineColor, link.LayoutStyle.OutlineThickness,
-            g.Style.LinkLineSegmentsPerLength, link.LayoutStyle.Slack);
+            g.Style.LinkLineSegmentsPerLength, HangOf(link));
         DrawLinkPointsWhileShown(editor, linkIdx, hovered, selected, color, outlineColor);
     }
 
@@ -386,7 +393,7 @@ public static partial class NodeEditor
     {
         LinkData link = editor.Links.Pool[linkIdx];
         Span<Vector2> knots = KnotsOf(editor, link, out Vector2 startWay);
-        NearestPlaceOnLink(knots, startWay, link.LayoutStyle.Slack, out int nearestPiece, out Vector2 nearest);
+        NearestPlaceOnLink(knots, startWay, HangOf(link), out int nearestPiece, out Vector2 nearest);
 
         Vector2 point = ScreenSpaceToGridSpace(editor, nearest);
         BeginLinkSelection(editor, linkIdx);
@@ -395,10 +402,10 @@ public static partial class NodeEditor
     }
 
     /// <summary>Where the curve through the knots passes nearest the mouse,
-    /// as drawn (sagging with <paramref name="slack"/>, plan step W8), and on
-    /// which piece (the first, where two are as near).</summary>
+    /// as drawn (sagging, plan step W8, and swinging, W9), and on which piece
+    /// (the first, where two are as near).</summary>
     private static void NearestPlaceOnLink(
-        ReadOnlySpan<Vector2> knots, Vector2 startWay, float slack, out int nearestPiece, out Vector2 nearest)
+        ReadOnlySpan<Vector2> knots, Vector2 startWay, LinkHang hang, out int nearestPiece, out Vector2 nearest)
     {
         NodesContext g = G;
         nearestPiece = 0;
@@ -406,7 +413,7 @@ public static partial class NodeEditor
         float smallest = float.MaxValue;
         for (int i = 0; i + 1 < knots.Length; ++i)
         {
-            CubicBezier piece = GetLinkPiece(knots, i, g.Style.LinkLineSegmentsPerLength, startWay, slack);
+            CubicBezier piece = GetLinkPiece(knots, i, g.Style.LinkLineSegmentsPerLength, startWay, hang);
             Vector2 onPiece = GetClosestPointOnCubicBezier(piece.NumSegments, g.MousePos, piece);
             float distanceSqr = LengthSqr(onPiece - g.MousePos);
             if (distanceSqr < smallest)

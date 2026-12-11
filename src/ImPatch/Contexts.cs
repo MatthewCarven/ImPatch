@@ -157,6 +157,26 @@ public sealed class EditorContext
     /// hanging from it (plan step W6; not in imnodes).</summary>
     internal Vector2 LinkCreationEnd;
 
+    /// <summary>The link being made's rope (plan step W9; not in imnodes).</summary>
+    internal LinkRope RopeBeingMade = new();
+
+    /// <summary>Counts the frames the links' ropes have stepped: the link
+    /// being made's rope starts at rest when it wasn't stepped the frame
+    /// before.</summary>
+    internal int SwingFrame;
+
+    /// <summary>This frame's moves are the view's
+    /// (<see cref="NodeEditor.CarryLinkSwing"/>), or every rope rests
+    /// (<see cref="NodeEditor.SettleLinks"/>); cleared at
+    /// <c>BeginNodeEditor</c>.</summary>
+    internal bool SwingCarried, SwingSettled;
+
+    /// <summary>The link being made was made, or left loose, last frame, from
+    /// pin <see cref="SwingHandOverStart"/> to <see cref="SwingHandOverEnd"/>
+    /// (-1 for loose): the link submitted for it takes its rope.</summary>
+    internal bool SwingHandOver;
+    internal int SwingHandOverStart, SwingHandOverEnd;
+
     // Mini-map state set by MiniMap()
     internal bool MiniMapEnabled;
     internal MiniMapLocation MiniMapLocation;
@@ -236,8 +256,11 @@ public sealed class NodesContext
 
     /// <summary>A link's knots (its output pin, its bend points, its input
     /// pin) in screen or minimap space, filled for one link at a time to
-    /// build its curve (plan step W4). Keeps its capacity.</summary>
-    internal readonly List<Vector2> KnotScratch = [];
+    /// build its curve (plan step W4). Keeps its capacity, and starts with
+    /// room for a link with a few bend points, so the first link drawn
+    /// through it (the link being made, since plan step W9) allocates
+    /// nothing.</summary>
+    internal readonly List<Vector2> KnotScratch = new(16);
 
     /// <summary>The label the next link or loose link submitted takes, or
     /// null (<c>SetNextLinkLabel</c>, plan step W7; not in imnodes). Taken

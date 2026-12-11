@@ -140,6 +140,9 @@ public static partial class NodeEditor
         editor.LinkCreationPoints.Clear();
         editor.LinkCreationPoints.AddRange(CollectionsMarshal.AsSpan(link.Points));
         CarryJunction(editor, link, state.LinkCreation.StartPinIdx);
+
+        // Its swing goes on as it is dragged (plan step W9).
+        TakeRopeIntoLinkBeingMade(editor, link);
     }
 
     private static void BeginLinkCreation(EditorContext editor, int hoveredPinIdx)
@@ -347,11 +350,11 @@ public static partial class NodeEditor
                 {
                     Span<Vector2> knots = LinkKnots(editor, start, end, pinStart.Type, link.Points);
                     Vector2 startWay = HangFromJunction(editor, link, knots);
-                    overlaps = RectangleOverlapsLinkPath(boxRect, knots, startWay, link.LayoutStyle.Slack);
+                    overlaps = RectangleOverlapsLinkPath(boxRect, knots, startWay, HangOf(link));
                 }
                 else
                 {
-                    overlaps = RectangleOverlapsLink(boxRect, start, end, pinStart.Type, link.LayoutStyle.Slack);
+                    overlaps = RectangleOverlapsLink(boxRect, start, end, pinStart.Type, HangOf(link));
                 }
                 if (overlaps)
                 {
@@ -631,6 +634,7 @@ public static partial class NodeEditor
                     g.UIState |= UIState.LinkCreated;
                     editor.ClickInteraction.LinkCreation.EndPinIdx = g.HoveredPinIdx;
                     AddTheBranchPoint(editor);
+                    HandOverLinkBeingMade(editor, editor.ClickInteraction.LinkCreation.StartPinIdx, g.HoveredPinIdx);
                 }
 
                 if (g.LeftMouseReleased)
@@ -853,7 +857,7 @@ public static partial class NodeEditor
                     continue;
                 }
                 Span<Vector2> looseKnots = KnotsOf(Editor, link, out Vector2 looseWay);
-                float looseDistance = GetDistanceToLinkPath(looseKnots, looseWay, link.LayoutStyle.Slack, g.MousePos);
+                float looseDistance = GetDistanceToLinkPath(looseKnots, looseWay, HangOf(link), g.MousePos);
                 if (looseDistance < g.Style.LinkHoverDistance && looseDistance < smallestDistance)
                 {
                     smallestDistance = looseDistance;
@@ -883,7 +887,7 @@ public static partial class NodeEditor
             {
                 Span<Vector2> knots = LinkKnots(Editor, startPin.Pos, endPin.Pos, startPin.Type, link.Points);
                 Vector2 startWay = HangFromJunction(Editor, link, knots);
-                float pathDistance = GetDistanceToLinkPath(knots, startWay, link.LayoutStyle.Slack, g.MousePos);
+                float pathDistance = GetDistanceToLinkPath(knots, startWay, HangOf(link), g.MousePos);
                 if (pathDistance < g.Style.LinkHoverDistance && pathDistance < smallestDistance)
                 {
                     smallestDistance = pathDistance;
@@ -896,7 +900,7 @@ public static partial class NodeEditor
             // rendering the links
 
             CubicBezier cubicBezier = GetCubicBezier(
-                startPin.Pos, endPin.Pos, startPin.Type, g.Style.LinkLineSegmentsPerLength, link.LayoutStyle.Slack);
+                startPin.Pos, endPin.Pos, startPin.Type, g.Style.LinkLineSegmentsPerLength, HangOf(link));
 
             // The distance test
             {

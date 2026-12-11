@@ -47,6 +47,8 @@ public static unsafe partial class NodeEditor
         g.LinkPointEdits.Clear();
         g.NextLinkLabel = null;
         g.NextPinLabel = null;
+        editor.SwingCarried = false;
+        editor.SwingSettled = false;
 
         g.NodeIndicesOverlappingWithMouse.Clear();
 
@@ -191,6 +193,10 @@ public static unsafe partial class NodeEditor
                 DrawNode(editor, nodeIdx);
             }
         }
+
+        // The pins stand where they are drawn this frame: the links' ropes
+        // take a step (plan step W9) before the links are drawn.
+        StepLinkSwing(editor);
 
         // In order to render the links underneath the nodes, we want to first select the bottom draw
         // channel.

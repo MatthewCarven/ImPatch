@@ -23,7 +23,28 @@ public static partial class NodeEditor
         /// the curve's own pixels (<see cref="Droop"/>): zero, imnodes'
         /// curve.</summary>
         public float Sag;
+
+        /// <summary>While its link swings (plan step W9), its rope's offsets
+        /// from the hanging curve, in grid pixels; null while it rests, and
+        /// the curve is the cubic and its droop alone.</summary>
+        public Vector2[]? Swing;
+
+        /// <summary>Where this piece's points start in <see cref="Swing"/>.</summary>
+        public int SwingAt;
+
+        /// <summary>The curve's own pixels per grid pixel: 1 on the canvas,
+        /// the minimap's scaling there.</summary>
+        public float SwingScale;
+
+        /// <summary>The rope's furthest offset along this piece, in the
+        /// curve's own pixels: how far its boxes grow.</summary>
+        public float SwingReach;
     }
+
+    /// <summary>Whether a curve is not imnodes' own: it sags (plan step W8)
+    /// or swings (W9), so it is drawn through <see cref="EvalCurve"/>'s
+    /// points rather than by ImGui's Bézier calls.</summary>
+    internal static bool Droops(in CubicBezier cb) => cb.Sag != 0f || cb.Swing is not null;
 
     /// <summary>
     /// How a sagging piece's droop is shared along it (plan step W8): 16
@@ -56,14 +77,19 @@ public static partial class NodeEditor
     /// <summary>105/256: see <see cref="SagFor"/>.</summary>
     private const float SagPerSlack = 105f / 256f;
 
-    /// <summary>A point of the curve: the cubic, and its droop when it
-    /// sags. With no sag it is <see cref="EvalCubicBezier"/> exactly.</summary>
+    /// <summary>A point of the curve: the cubic, its droop when it sags, and
+    /// its rope's offset when it swings (plan step W9). With neither it is
+    /// <see cref="EvalCubicBezier"/> exactly.</summary>
     internal static Vector2 EvalCurve(in CubicBezier cb, float t)
     {
         Vector2 p = EvalCubicBezier(t, cb.P0, cb.P1, cb.P2, cb.P3);
         if (cb.Sag != 0f)
         {
             p.Y += cb.Sag * Droop(t);
+        }
+        if (cb.Swing is not null)
+        {
+            p += SwingOffset(cb, t);
         }
         return p;
     }
@@ -115,8 +141,8 @@ public static partial class NodeEditor
     }
 
     /// <summary>A box round the curve's control points, reaching down as far
-    /// as it sags (not in imnodes, plan step W8), grown by the link hover
-    /// distance.</summary>
+    /// as it sags (not in imnodes, plan step W8) and out as far as it swings
+    /// (W9), grown by the link hover distance.</summary>
     internal static Rect GetContainingRectForCubicBezier(in CubicBezier cb)
     {
         Vector2 min = new(ImMin(cb.P0.X, cb.P3.X), ImMin(cb.P0.Y, cb.P3.Y));
@@ -128,6 +154,10 @@ public static partial class NodeEditor
         rect.Add(cb.P1);
         rect.Add(cb.P2);
         rect.Max.Y += cb.Sag; // the cubic stays inside its control points, and the droop adds at most this
+        if (cb.SwingReach > 0f)
+        {
+            rect.Expand(cb.SwingReach);
+        }
         rect.Expand(new Vector2(hoverDistance, hoverDistance));
 
         return rect;
@@ -135,11 +165,11 @@ public static partial class NodeEditor
 
     /// <summary>The curve from an output to an input: it leaves and arrives
     /// horizontally, a quarter of its straight length out. A link that starts
-    /// at an input is turned round first. With <paramref name="slack"/> above
-    /// zero it sags (<see cref="SagFor"/>; plan step W8, not in
-    /// imnodes).</summary>
+    /// at an input is turned round first. With its slack above zero it sags
+    /// (<see cref="SagFor"/>; plan step W8), and with a rope swinging it
+    /// swings (W9); neither is in imnodes.</summary>
     internal static CubicBezier GetCubicBezier(
-        Vector2 start, Vector2 end, AttributeType startType, float lineSegmentsPerLength, float slack = 0f)
+        Vector2 start, Vector2 end, AttributeType startType, float lineSegmentsPerLength, LinkHang hang = default)
     {
         Check.Assert(startType == AttributeType.Input || startType == AttributeType.Output, "a link starts at an input or an output");
         if (startType == AttributeType.Input)
@@ -155,7 +185,12 @@ public static partial class NodeEditor
         cubicBezier.P2 = end - offset;
         cubicBezier.P3 = end;
         cubicBezier.NumSegments = Math.Max((int)(linkLength * lineSegmentsPerLength), 1);
-        cubicBezier.Sag = SagFor(MathF.Abs(end.X - start.X), slack);
+        cubicBezier.Sag = SagFor(MathF.Abs(end.X - start.X), hang.Slack);
+        cubicBezier.Swing = null;
+        cubicBezier.SwingAt = 0;
+        cubicBezier.SwingScale = 0f;
+        cubicBezier.SwingReach = 0f;
+        SetSwing(ref cubicBezier, hang, 0, 1);
         return cubicBezier;
     }
 
@@ -224,10 +259,10 @@ public static partial class NodeEditor
 
     /// <summary>Whether the box selector touches the link: a quick test of
     /// the box round its ends first (reaching down as far as it sags, plan
-    /// step W8), then its segments.</summary>
-    internal static bool RectangleOverlapsLink(Rect rectangle, Vector2 start, Vector2 end, AttributeType startType, float slack = 0f)
+    /// step W8, and out as far as it swings, W9), then its segments.</summary>
+    internal static bool RectangleOverlapsLink(Rect rectangle, Vector2 start, Vector2 end, AttributeType startType, LinkHang hang = default)
     {
-        CubicBezier cubicBezier = GetCubicBezier(start, end, startType, G.Style.LinkLineSegmentsPerLength, slack);
+        CubicBezier cubicBezier = GetCubicBezier(start, end, startType, G.Style.LinkLineSegmentsPerLength, hang);
 
         // First level: simple rejection test via rectangle overlap:
 
@@ -242,6 +277,10 @@ public static partial class NodeEditor
             (lrect.Min.Y, lrect.Max.Y) = (lrect.Max.Y, lrect.Min.Y);
         }
         lrect.Max.Y += cubicBezier.Sag;
+        if (cubicBezier.SwingReach > 0f)
+        {
+            lrect.Expand(cubicBezier.SwingReach);
+        }
 
         if (rectangle.Overlaps(lrect))
         {

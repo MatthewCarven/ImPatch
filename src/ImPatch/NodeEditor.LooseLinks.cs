@@ -183,7 +183,7 @@ public static partial class NodeEditor
         Span<Vector2> knots = KnotsOf(editor, link, out Vector2 startWay);
         DrawLinkPath(
             knots, startWay, color, link.LayoutStyle.Thickness, outlineColor, link.LayoutStyle.OutlineThickness,
-            g.Style.LinkLineSegmentsPerLength, link.LayoutStyle.Slack);
+            g.Style.LinkLineSegmentsPerLength, HangOf(link));
         DrawLooseEndPlug(GridSpaceToScreenSpace(editor, link.LooseEnd), startPin.Type, color, outlineColor, link.LayoutStyle.OutlineThickness);
         DrawLinkPointsWhileShown(editor, linkIdx, hovered, selected, color, outlineColor);
     }
@@ -203,7 +203,7 @@ public static partial class NodeEditor
             color,
             link.LayoutStyle.Thickness * editor.MiniMapScaling,
             G.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling,
-            link.LayoutStyle.Slack);
+            HangOf(link, editor.MiniMapScaling));
     }
 
     /// <summary>Whether the box selector touches a loose link: its curve, or
@@ -217,7 +217,7 @@ public static partial class NodeEditor
             return true;
         }
         Span<Vector2> knots = KnotsOf(editor, link, out Vector2 startWay);
-        return RectangleOverlapsLinkPath(box, knots, startWay, link.LayoutStyle.Slack);
+        return RectangleOverlapsLinkPath(box, knots, startWay, HangOf(link));
     }
 
     // ----- picking up and leaving loose
@@ -241,6 +241,9 @@ public static partial class NodeEditor
         editor.LinkCreationPoints.Clear();
         editor.LinkCreationPoints.AddRange(CollectionsMarshal.AsSpan(link.Points));
 
+        // Its swing goes on as it is dragged (plan step W9).
+        TakeRopeIntoLinkBeingMade(editor, link);
+
         // A loose branch is picked up still hanging from its dot (plan step W6).
         CarryJunction(editor, link, link.StartPinIdx);
     }
@@ -263,6 +266,7 @@ public static partial class NodeEditor
         g.UIState |= UIState.LinkLeftLoose;
         g.LooseEndPosition = SnapOriginToGrid(ScreenSpaceToGridSpace(editor, g.MousePos));
         AddTheBranchPoint(editor);
+        HandOverLinkBeingMade(editor, editor.ClickInteraction.LinkCreation.StartPinIdx, -1);
     }
 
     /// <summary>Escape or a right press, which let go of a link being

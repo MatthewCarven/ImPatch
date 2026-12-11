@@ -465,7 +465,7 @@ public static partial class NodeEditor
         }
         else
         {
-            NearestPlaceOnLink(knots, startWay, trunk.LayoutStyle.Slack, out point, out dot);
+            NearestPlaceOnLink(knots, startWay, HangOf(trunk), out point, out dot);
             way = KnotTangent(knots[point], dot, knots[point + 1]);
             gridPos = ScreenSpaceToGridSpace(editor, dot);
         }
