@@ -343,6 +343,63 @@ public sealed class NodeEditorLabelTests
         Assert.InRange(bench.LabelSize(1).Y, 20f + 2f - 0.01f, 20f + 2f + 0.01f);
     }
 
+    /// <summary>A tag's ends are round: its fill comes nowhere near the
+    /// corners of its rectangle (its rounding is about half its height, so
+    /// the nearest the fill comes is (√2 − 1) times that), but reaches the
+    /// middle of each end.</summary>
+    [Fact]
+    public void ATagsEndsAreRound()
+    {
+        using var bench = new Bench { Capture = true };
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Label = "16" });
+        bench.PinLabels[Out(4)] = "3";
+        bench.Settle();
+        foreach (var (fill, tag) in new[] { (LinkColour, bench.TagRect(1)), (PinColour, bench.PinTagRect(Out(4))) })
+        {
+            Vector2 min = tag.Min, max = tag.Max;
+            float middle = 0.5f * (min.Y + max.Y);
+            foreach (var corner in new[] { min, max, new Vector2(min.X, max.Y), new Vector2(max.X, min.Y) })
+            {
+                Assert.Equal(0, bench.CountNear(fill, corner, 1.5f));
+            }
+            float band = 0.25f * (max.Y - min.Y); // ImGui trims the rounding by 1 px: a short straight middle
+            Assert.True(bench.CountIn(fill, new Vector2(min.X - 0.6f, middle - band), new Vector2(min.X + 0.6f, middle + band)) > 0, "the tag's left end does not reach its middle");
+            Assert.True(bench.CountIn(fill, new Vector2(max.X - 0.6f, middle - band), new Vector2(max.X + 0.6f, middle + band)) > 0, "the tag's right end does not reach its middle");
+        }
+    }
+
+    /// <summary>A tag's text sits in from its top-left corner by the
+    /// padding: widened by 5 × 3 px, the text moves 5 × 3 px further from
+    /// that corner, link and pin alike.</summary>
+    [Fact]
+    public void ATagsTextSitsInByThePadding()
+    {
+        using var bench = new Bench { Capture = true };
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Label = "16", TextColour = TextColour });
+        bench.PinLabels[Out(4)] = "3";
+        bench.Settle();
+        Vector2 linkIn = InkFromCorner(TextColour, bench.TagRect(1));
+        Vector2 pinIn = InkFromCorner(PinTextColour, bench.PinTagRect(Out(4)));
+
+        bench.Style.LabelPadding = new Vector2(8f, 4f);
+        bench.Settle();
+        AssertNear(linkIn + new Vector2(5f, 3f), InkFromCorner(TextColour, bench.TagRect(1)));
+        AssertNear(pinIn + new Vector2(5f, 3f), InkFromCorner(PinTextColour, bench.PinTagRect(Out(4))));
+
+        // Where the text's top-left glyph vertex lies from the tag's corner.
+        Vector2 InkFromCorner(uint colour, (Vector2 Min, Vector2 Max) tag)
+        {
+            Vector2 ink = new(float.MaxValue, float.MaxValue);
+            foreach (var (pos, col) in bench.Vertices)
+            {
+                if ((col & 0xFFFFFF) != (colour & 0xFFFFFF) || pos.X < tag.Min.X - 4f || pos.Y < tag.Min.Y - 4f || pos.X > tag.Max.X || pos.Y > tag.Max.Y) continue;
+                ink = Vector2.Min(ink, pos);
+            }
+            Assert.True(ink.X < float.MaxValue, "no text in the tag");
+            return ink - tag.Min;
+        }
+    }
+
     /// <summary>A label is taken by the next link submitted only: the link
     /// after it has none, null or empty gives none, and a label no link
     /// takes is gone at the next frame.</summary>
@@ -479,15 +536,20 @@ public sealed class NodeEditorLabelTests
         Assert.Equal(0, bench.CountIn(PinOutlineColour, Vector2.Zero, new Vector2(800, 600)));
     }
 
-    /// <summary>A pin label is taken by the next pin begun only, and left
-    /// over it is gone at the next frame.</summary>
+    /// <summary>A pin label is taken by the next pin begun only (null or
+    /// empty gives none), and left over it is gone at the next
+    /// frame.</summary>
     [Fact]
     public void APinLabelGoesToTheNextPinOnly()
     {
         using var bench = new Bench();
         bench.PinLabels[In(1)] = "5";
+        bench.PinLabels[In(2)] = "";   // empty gives none
+        bench.PinLabels[In(3)] = null; // as null does
         bench.Settle();
         Assert.True(bench.PinLabelRect(In(1), out _, out _));
+        Assert.False(bench.PinLabelRect(In(2), out _, out _));
+        Assert.False(bench.PinLabelRect(In(3), out _, out _));
         Assert.False(bench.PinLabelRect(Out(1), out _, out _));
         Assert.False(bench.PinLabelRect(999, out _, out _));
         bench.PinLabels.Clear();
