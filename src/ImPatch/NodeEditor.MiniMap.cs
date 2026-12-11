@@ -197,16 +197,19 @@ public static unsafe partial class NodeEditor
         PinData endPin = editor.Pins.Pool[link.EndPinIdx];
 
         // A link with bend points bends through them here too, scaled down;
-        // the points themselves are not drawn (plan step W4).
-        if (link.Points.Count != 0)
+        // the points themselves are not drawn (plan step W4). A branch leaves
+        // its dot, which is not drawn either (W6).
+        if (TakesAPath(link))
         {
             Span<Vector2> knots = LinkKnots(editor, startPin.Pos, endPin.Pos, startPin.Type, link.Points);
+            Vector2 startWay = HangFromJunction(editor, link, knots);
             for (int i = 0; i < knots.Length; ++i)
             {
                 knots[i] = ScreenSpaceToMiniMapSpace(editor, knots[i]);
             }
             StrokeLinkPath(
                 knots,
+                startWay,
                 linkColor,
                 link.LayoutStyle.Thickness * editor.MiniMapScaling,
                 g.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling);

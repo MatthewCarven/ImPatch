@@ -124,14 +124,18 @@ public static partial class NodeEditor
     // ----- the curve and the plug
 
     /// <summary>Any link's knots in screen space (<see cref="LinkKnots"/>): a
-    /// loose link's free end stands where its other pin would.</summary>
-    private static Span<Vector2> KnotsOf(EditorContext editor, LinkData link)
+    /// loose link's free end stands where its other pin would, and a
+    /// branch's dot where its output pin would (plan step W6), with the way
+    /// the curve leaves its first knot.</summary>
+    private static Span<Vector2> KnotsOf(EditorContext editor, LinkData link, out Vector2 startWay)
     {
         PinData startPin = editor.Pins.Pool[link.StartPinIdx];
         Vector2 endPos = link.EndPinIdx == -1
             ? GridSpaceToScreenSpace(editor, link.LooseEnd)
             : editor.Pins.Pool[link.EndPinIdx].Pos;
-        return LinkKnots(editor, startPin.Pos, endPos, startPin.Type, link.Points);
+        Span<Vector2> knots = LinkKnots(editor, startPin.Pos, endPos, startPin.Type, link.Points);
+        startWay = HangFromJunction(editor, link, knots);
+        return knots;
     }
 
     /// <summary>
@@ -176,7 +180,8 @@ public static partial class NodeEditor
         NodesContext g = G;
         LinkData link = editor.Links.Pool[linkIdx];
         PinData startPin = editor.Pins.Pool[link.StartPinIdx];
-        DrawLinkPath(KnotsOf(editor, link), color, link.LayoutStyle.Thickness, outlineColor, link.LayoutStyle.OutlineThickness, g.Style.LinkLineSegmentsPerLength);
+        Span<Vector2> knots = KnotsOf(editor, link, out Vector2 startWay);
+        DrawLinkPath(knots, startWay, color, link.LayoutStyle.Thickness, outlineColor, link.LayoutStyle.OutlineThickness, g.Style.LinkLineSegmentsPerLength);
         DrawLooseEndPlug(GridSpaceToScreenSpace(editor, link.LooseEnd), startPin.Type, color, outlineColor, link.LayoutStyle.OutlineThickness);
         DrawLinkPointsWhileShown(editor, linkIdx, hovered, selected, color, outlineColor);
     }
@@ -185,13 +190,14 @@ public static partial class NodeEditor
     /// plug.</summary>
     private static void MiniMapDrawLooseLink(EditorContext editor, LinkData link, uint color)
     {
-        Span<Vector2> knots = KnotsOf(editor, link);
+        Span<Vector2> knots = KnotsOf(editor, link, out Vector2 startWay);
         for (int i = 0; i < knots.Length; ++i)
         {
             knots[i] = ScreenSpaceToMiniMapSpace(editor, knots[i]);
         }
         StrokeLinkPath(
             knots,
+            startWay,
             color,
             link.LayoutStyle.Thickness * editor.MiniMapScaling,
             G.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling);
@@ -203,7 +209,12 @@ public static partial class NodeEditor
     {
         PinData startPin = editor.Pins.Pool[link.StartPinIdx];
         GetLooseEndPlug(GridSpaceToScreenSpace(editor, link.LooseEnd), startPin.Type, out Rect barrel, out Rect tip);
-        return box.Overlaps(barrel) || box.Overlaps(tip) || RectangleOverlapsLinkPath(box, KnotsOf(editor, link));
+        if (box.Overlaps(barrel) || box.Overlaps(tip))
+        {
+            return true;
+        }
+        Span<Vector2> knots = KnotsOf(editor, link, out Vector2 startWay);
+        return RectangleOverlapsLinkPath(box, knots, startWay);
     }
 
     // ----- picking up and leaving loose
@@ -226,6 +237,9 @@ public static partial class NodeEditor
         G.DeletedLinkIdx = linkIdx;
         editor.LinkCreationPoints.Clear();
         editor.LinkCreationPoints.AddRange(CollectionsMarshal.AsSpan(link.Points));
+
+        // A loose branch is picked up still hanging from its dot (plan step W6).
+        CarryJunction(editor, link, link.StartPinIdx);
     }
 
     /// <summary>Whether the mouse is on free canvas, where a link let go of
@@ -245,6 +259,7 @@ public static partial class NodeEditor
         NodesContext g = G;
         g.UIState |= UIState.LinkLeftLoose;
         g.LooseEndPosition = SnapOriginToGrid(ScreenSpaceToGridSpace(editor, g.MousePos));
+        AddTheBranchPoint(editor);
     }
 
     /// <summary>Escape or a right press, which let go of a link being

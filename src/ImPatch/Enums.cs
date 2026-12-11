@@ -108,6 +108,10 @@ public enum NodesStyleVar
     /// hover its plug, in screen pixels (plan step W5). Not in
     /// imnodes.</summary>
     LooseEndHoverRadius,
+
+    /// <summary>The radius of the dot a branch hangs from, in screen pixels
+    /// (plan step W6). Not in imnodes.</summary>
+    JunctionDotRadius,
     Count,
 }
 

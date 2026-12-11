@@ -77,6 +77,14 @@ namespace CSharpSynthRack.Nodes;
 /// a right press lets go of a dragged link, a click that detaches a link
 /// holds its end, and a node drag carries its loose links' free ends. Off,
 /// the default, imnodes' rules stand.</para>
+/// <para>And junctions (plan step W6, <c>NodeEditor.Junctions.cs</c>): a
+/// link submitted with a <see cref="LinkJunction"/> is a branch, drawn from
+/// a dot on a bend point of another link from the same output (its trunk)
+/// rather than from its output pin, on the way the trunk runs there. With
+/// <see cref="NodesIO.LinkBranchModifier"/> set (and bend points editable),
+/// a press on a link with the modifier held begins a branch from it, and
+/// <see cref="IsLinkBranching"/> tells the app what to hang the new link
+/// from. A link with no junction draws and behaves as before.</para>
 /// </remarks>
 public static partial class NodeEditor
 {

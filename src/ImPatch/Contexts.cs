@@ -30,6 +30,36 @@ internal struct LinkCreationState
     /// or <see cref="ClickInteractionType.Panning"/> begun while it was
     /// held.</summary>
     public bool Held;
+
+    /// <summary>The link being made branches from a dot on another link, its
+    /// trunk, rather than from its pin (plan step W6; not in imnodes): begun
+    /// with <see cref="NodesIO.LinkBranchModifier"/>, or a branch detached
+    /// or picked up by its other end. Its start pin is the trunk's
+    /// output's.</summary>
+    public bool FromJunction;
+
+    /// <summary>The trunk's two attributes: it is found by them each frame,
+    /// as its slot and id may change while the branch is made.</summary>
+    public int JunctionTrunkStartAttr, JunctionTrunkEndAttr;
+
+    /// <summary>The trunk's bend point the branch hangs from, counted from
+    /// the trunk's output end.</summary>
+    public int JunctionPoint;
+
+    /// <summary>The point is not the trunk's yet: it is added, at
+    /// <see cref="JunctionPoint"/>, when the branch is made or left
+    /// loose.</summary>
+    public bool JunctionNewPoint;
+
+    /// <summary>The new point has been reported added: it is added once,
+    /// however often the link is made (a pin with
+    /// <see cref="AttributeFlags.EnableLinkCreationOnSnap"/> makes it at each
+    /// snap).</summary>
+    public bool JunctionPointAdded;
+
+    /// <summary>The dot, in grid space, and the way the trunk runs through
+    /// it, which the branch leaves on.</summary>
+    public Vector2 JunctionGridPos, JunctionWay;
 }
 
 /// <summary>The bend point being dragged (plan step W4; not in
@@ -121,6 +151,11 @@ public sealed class EditorContext
     /// still passes through them; empty for a link begun from a pin (plan
     /// step W4; not in imnodes).</summary>
     internal readonly List<Vector2> LinkCreationPoints = [];
+
+    /// <summary>Where the link being made ended when last drawn, in screen
+    /// space: the far end of a trunk being re-plugged, for the branches
+    /// hanging from it (plan step W6; not in imnodes).</summary>
+    internal Vector2 LinkCreationEnd;
 
     // Mini-map state set by MiniMap()
     internal bool MiniMapEnabled;

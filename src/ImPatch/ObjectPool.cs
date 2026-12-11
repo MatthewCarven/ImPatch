@@ -147,6 +147,23 @@ internal sealed class LinkData : PoolObject
     /// frame, so a warm frame copies them without allocating.</summary>
     public readonly List<Vector2> Points = [];
 
+    /// <summary>The link is a branch: it hangs from <see cref="Junction"/>'s
+    /// point of another link rather than leaving its output pin (plan step
+    /// W6; not in imnodes). Set at each submission.</summary>
+    public bool HasJunction;
+    public LinkJunction Junction;
+
+    /// <summary>The slot of the trunk the branch hangs from this frame, or
+    /// -1 (no junction, or none that holds); <c>NodeEditor.TrunkBeingMade</c>
+    /// for the link being made. Worked out once all the frame's links are
+    /// submitted, at <c>EndNodeEditor</c>.</summary>
+    public int TrunkIdx = -1;
+
+    /// <summary>The trunk <see cref="Junction"/> names, if it holds on its
+    /// own, before chains of trunks are checked for loops: scratch for
+    /// working out <see cref="TrunkIdx"/>.</summary>
+    public int TrunkCandidate = -1;
+
     public override void Construct(int id)
     {
         Id = id;
@@ -156,6 +173,10 @@ internal sealed class LinkData : PoolObject
         ColorStyle = default;
         LayoutStyle = default;
         Points.Clear();
+        HasJunction = false;
+        Junction = default;
+        TrunkIdx = -1;
+        TrunkCandidate = -1;
     }
 }
 

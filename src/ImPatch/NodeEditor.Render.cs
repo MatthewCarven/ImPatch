@@ -317,8 +317,9 @@ public static partial class NodeEditor
         PinData startPin = editor.Pins.Pool[link.StartPinIdx];
         PinData endPin = editor.Pins.Pool[link.EndPinIdx];
 
-        // A link with bend points (plan step W4) bends through them.
-        if (link.Points.Count != 0)
+        // A link with bend points (plan step W4) bends through them, and a
+        // branch (W6) leaves its dot.
+        if (TakesAPath(link))
         {
             DrawLinkWithPoints(editor, linkIdx, startPin, endPin, linkHovered, linkSelected, linkColor, outlineColor);
             return;

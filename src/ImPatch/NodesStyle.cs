@@ -63,6 +63,13 @@ public sealed class NodesStyle
     /// plan step W5). Not in imnodes.</summary>
     public float LooseEndHoverRadius = 12f;
 
+    /// <summary>The radius of the dot drawn where a branch hangs from its
+    /// trunk (<see cref="NodeEditor.Link(int, int, int, System.ReadOnlySpan{System.Numerics.Vector2}, LinkJunction)"/>),
+    /// in screen pixels whatever the zoom; half as large again while the
+    /// trunk's bend point under it is hovered or dragged (plan step W6). Not
+    /// in imnodes.</summary>
+    public float JunctionDotRadius = 5f;
+
     /// <summary>The radius of <see cref="PinShape.Circle"/> and <see cref="PinShape.CircleFilled"/>.</summary>
     public float PinCircleRadius = 4f;
 
@@ -117,6 +124,7 @@ public sealed class NodesStyle
             case NodesStyleVar.LinkPointHoverRadius: return ref LinkPointHoverRadius;
             case NodesStyleVar.LooseEndPlugSize: return ref LooseEndPlugSize;
             case NodesStyleVar.LooseEndHoverRadius: return ref LooseEndHoverRadius;
+            case NodesStyleVar.JunctionDotRadius: return ref JunctionDotRadius;
             default:
                 found = false;
                 return ref GridSpacing;
@@ -375,6 +383,26 @@ public sealed class NodesIO
     /// loose link is drawn, hovered and selected as a link, as in imnodes.
     /// </summary>
     public bool LooseLinkEnds;
+
+    /// <summary>
+    /// Branching links (plan step W6; not in imnodes). With this modifier
+    /// held, and <see cref="EditableLinkPoints"/> on, a left press on a link
+    /// between two pins starts a new link from the link's output, branching
+    /// from a dot on it: from the bend point under the mouse, or from a new
+    /// point where the link's curve passes nearest the mouse, added to the
+    /// link (reported as an <see cref="LinkPointEditKind.Added"/> edit) only
+    /// once the branch is made or left loose. The new link is made, held
+    /// and let go of as one begun from the output's pin is, and is reported
+    /// as begun there (<see cref="NodeEditor.IsLinkStarted"/>);
+    /// <see cref="NodeEditor.IsLinkBranching"/> says which link and point it
+    /// branches from, for the app to submit it as a branch
+    /// (<see cref="NodeEditor.Link(int, int, int, System.ReadOnlySpan{System.Numerics.Vector2}, LinkJunction)"/>).
+    /// <see cref="LinkDetachWithModifierClick"/> held as well detaches
+    /// instead, and a press on a pin starts a link from the pin as ever. A
+    /// loose link is no trunk: the press does what it does without the
+    /// modifier. <see cref="ModifierKey.None"/>, the default, is off.
+    /// </summary>
+    public ModifierKey LinkBranchModifier;
 
     /// <summary>Whether a modifier is held, as imnodes reads its
     /// <c>bool*</c>: <see cref="ModifierKey.None"/> is never held.</summary>

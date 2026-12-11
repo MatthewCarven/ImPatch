@@ -110,6 +110,7 @@ public static unsafe partial class NodeEditor
         // pins from the link creation's state.
         g.UIState |= UIState.LinkCreated;
         editor.ClickInteraction.LinkCreation.EndPinIdx = g.HoveredPinIdx;
+        AddTheBranchPoint(editor);
         editor.ClickInteraction.LinkCreation.Held = false;
         editor.ClickInteraction.Type = ClickInteractionType.WaitForRelease;
     }
@@ -165,21 +166,34 @@ public static unsafe partial class NodeEditor
     /// <summary>The link being made (dragged or held), from its pin to
     /// <paramref name="endPos"/>, in the style as it is when the editor ends,
     /// outline included; through the bend points of the link it was detached
-    /// from, if any (plan step W4).</summary>
+    /// from, if any (plan step W4); and from its dot, drawn over it, when it
+    /// branches from a link still there (plan step W6).</summary>
     private static void DrawLinkBeingMade(EditorContext editor, PinData startPin, Vector2 endPos)
     {
         NodesContext g = G;
+        editor.LinkCreationEnd = endPos;
         Vector2 startPos = GetScreenSpacePinCoordinates(editor, startPin);
-        if (editor.LinkCreationPoints.Count != 0)
+        bool branch = editor.ClickInteraction.LinkCreation.FromJunction && startPin.Type == AttributeType.Output;
+        if (editor.LinkCreationPoints.Count != 0 || branch)
         {
-            DrawLinkPath(
-                LinkKnots(editor, startPos, endPos, startPin.Type, editor.LinkCreationPoints),
-                g.Style.Colors[(int)NodesCol.Link],
-                g.Style.LinkThickness,
-                g.Style.Colors[(int)NodesCol.LinkOutline],
-                g.Style.LinkOutlineThickness,
-                g.Style.LinkLineSegmentsPerLength);
-            return;
+            Span<Vector2> knots = LinkKnots(editor, startPos, endPos, startPin.Type, editor.LinkCreationPoints);
+            branch = BranchBeingMade(editor, startPin, knots, out Vector2 startWay);
+            if (editor.LinkCreationPoints.Count != 0 || branch)
+            {
+                DrawLinkPath(
+                    knots,
+                    startWay,
+                    g.Style.Colors[(int)NodesCol.Link],
+                    g.Style.LinkThickness,
+                    g.Style.Colors[(int)NodesCol.LinkOutline],
+                    g.Style.LinkOutlineThickness,
+                    g.Style.LinkLineSegmentsPerLength);
+                if (branch)
+                {
+                    DrawDotOfLinkBeingMade(editor, knots[0]);
+                }
+                return;
+            }
         }
 
         CubicBezier cubicBezier = GetCubicBezier(startPos, endPos, startPin.Type, g.Style.LinkLineSegmentsPerLength);

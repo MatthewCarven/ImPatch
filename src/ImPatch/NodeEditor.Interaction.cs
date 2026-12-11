@@ -135,14 +135,17 @@ public static partial class NodeEditor
             detachPinIdx == link.StartPinIdx ? link.EndPinIdx : link.StartPinIdx;
         G.DeletedLinkIdx = linkIdx;
 
-        // The dragged link keeps the detached link's bend points (plan step W4).
+        // The dragged link keeps the detached link's bend points (plan step W4),
+        // and a branch's junction when its output end stays (W6).
         editor.LinkCreationPoints.Clear();
         editor.LinkCreationPoints.AddRange(CollectionsMarshal.AsSpan(link.Points));
+        CarryJunction(editor, link, state.LinkCreation.StartPinIdx);
     }
 
     private static void BeginLinkCreation(EditorContext editor, int hoveredPinIdx)
     {
         editor.LinkCreationPoints.Clear();
+        editor.ClickInteraction.LinkCreation.FromJunction = false;
         editor.ClickInteraction.Type = ClickInteractionType.LinkCreation;
         editor.ClickInteraction.LinkCreation.StartPinIdx = hoveredPinIdx;
         editor.ClickInteraction.LinkCreation.EndPinIdx = -1;
@@ -156,7 +159,9 @@ public static partial class NodeEditor
     /// link. <paramref name="pinIdx"/> is the hovered pin, or -1. A loose
     /// link (plan step W5) has only its free end to take off: with loose ends
     /// on, a press on its plug, or on it with the detach modifier held, picks
-    /// it up.</summary>
+    /// it up. With the branch modifier held (plan step W6), a press on a link
+    /// between two pins, off its pins, begins a branch from it; a branch's
+    /// output end, for the detach modifier, is its dot.</summary>
     private static void BeginLinkInteraction(EditorContext editor, int linkIdx, int pinIdx = -1)
     {
         NodesContext g = G;
@@ -180,9 +185,22 @@ public static partial class NodeEditor
             LinkData link = editor.Links.Pool[linkIdx];
             PinData startPin = editor.Pins.Pool[link.StartPinIdx];
             PinData endPin = editor.Pins.Pool[link.EndPinIdx];
+            Vector2 startPos = startPin.Pos, endPos = endPin.Pos;
+            if (link.TrunkIdx != -1)
+            {
+                Vector2 dot = JunctionDot(editor, link, out _);
+                if (OutputPinOf(editor, link) == link.StartPinIdx)
+                {
+                    startPos = dot;
+                }
+                else
+                {
+                    endPos = dot;
+                }
+            }
             Vector2 mousePos = g.MousePos;
-            float distToStart = LengthSqr(startPin.Pos - mousePos);
-            float distToEnd = LengthSqr(endPin.Pos - mousePos);
+            float distToStart = LengthSqr(startPos - mousePos);
+            float distToEnd = LengthSqr(endPos - mousePos);
             int closestPinIdx = distToStart < distToEnd ? link.StartPinIdx : link.EndPinIdx;
 
             editor.ClickInteraction.Type = ClickInteractionType.LinkCreation;
@@ -205,6 +223,15 @@ public static partial class NodeEditor
                 {
                     BeginLinkCreation(editor, pinIdx);
                 }
+            }
+            // A branch (plan step W6), from the point under the mouse or a
+            // new one; a loose link is no trunk.
+            else if (g.Io.EditableLinkPoints &&
+                     NodesIO.IsHeld(g.Io.LinkBranchModifier, ImGui.GetIO()) &&
+                     editor.Links.Pool[linkIdx].EndPinIdx != -1 &&
+                     OutputPinOf(editor, editor.Links.Pool[linkIdx]) != -1)
+            {
+                BeginLinkBranch(editor, linkIdx, g.HoveredLinkPointIdx);
             }
             // Bend points (plan step W4): a press on one drags it, and the
             // second press of a double-click on the link adds one.
@@ -313,10 +340,19 @@ public static partial class NodeEditor
                 Vector2 start = GetScreenSpacePinCoordinates(nodeStartRect, pinStart.AttributeRect, pinStart.Type);
                 Vector2 end = GetScreenSpacePinCoordinates(nodeEndRect, pinEnd.AttributeRect, pinEnd.Type);
 
-                // Test (a link with bend points piece by piece: plan step W4)
-                bool overlaps = link.Points.Count != 0
-                    ? RectangleOverlapsLinkPath(boxRect, LinkKnots(editor, start, end, pinStart.Type, link.Points))
-                    : RectangleOverlapsLink(boxRect, start, end, pinStart.Type);
+                // Test (a link with bend points piece by piece, plan step W4,
+                // and a branch from its dot, W6)
+                bool overlaps;
+                if (TakesAPath(link))
+                {
+                    Span<Vector2> knots = LinkKnots(editor, start, end, pinStart.Type, link.Points);
+                    Vector2 startWay = HangFromJunction(editor, link, knots);
+                    overlaps = RectangleOverlapsLinkPath(boxRect, knots, startWay);
+                }
+                else
+                {
+                    overlaps = RectangleOverlapsLink(boxRect, start, end, pinStart.Type);
+                }
                 if (overlaps)
                 {
                     editor.SelectedLinkIndices.Add(linkIdx);
@@ -594,6 +630,7 @@ public static partial class NodeEditor
 
                     g.UIState |= UIState.LinkCreated;
                     editor.ClickInteraction.LinkCreation.EndPinIdx = g.HoveredPinIdx;
+                    AddTheBranchPoint(editor);
                 }
 
                 if (g.LeftMouseReleased)
@@ -815,7 +852,8 @@ public static partial class NodeEditor
                 {
                     continue;
                 }
-                float looseDistance = GetDistanceToLinkPath(KnotsOf(Editor, link), g.MousePos);
+                Span<Vector2> looseKnots = KnotsOf(Editor, link, out Vector2 looseWay);
+                float looseDistance = GetDistanceToLinkPath(looseKnots, looseWay, g.MousePos);
                 if (looseDistance < g.Style.LinkHoverDistance && looseDistance < smallestDistance)
                 {
                     smallestDistance = looseDistance;
@@ -828,20 +866,24 @@ public static partial class NodeEditor
             PinData endPin = pins.Pool[link.EndPinIdx];
 
             // If there is a hovered pin links can only be considered hovered if they use that pin
+            // (but a branch, plan step W6, is not hovered by the output pin it doesn't reach)
             if (g.HoveredPinIdx != -1)
             {
-                if (g.HoveredPinIdx == link.StartPinIdx || g.HoveredPinIdx == link.EndPinIdx)
+                if ((g.HoveredPinIdx == link.StartPinIdx || g.HoveredPinIdx == link.EndPinIdx) &&
+                    (link.TrunkIdx == -1 || g.HoveredPinIdx != OutputPinOf(Editor, link)))
                 {
                     return idx;
                 }
                 continue;
             }
 
-            // A link with bend points is tested piece by piece (plan step W4).
-            if (link.Points.Count != 0)
+            // A link with bend points is tested piece by piece (plan step W4),
+            // and a branch from its dot (W6).
+            if (TakesAPath(link))
             {
-                float pathDistance = GetDistanceToLinkPath(
-                    LinkKnots(Editor, startPin.Pos, endPin.Pos, startPin.Type, link.Points), g.MousePos);
+                Span<Vector2> knots = LinkKnots(Editor, startPin.Pos, endPin.Pos, startPin.Type, link.Points);
+                Vector2 startWay = HangFromJunction(Editor, link, knots);
+                float pathDistance = GetDistanceToLinkPath(knots, startWay, g.MousePos);
                 if (pathDistance < g.Style.LinkHoverDistance && pathDistance < smallestDistance)
                 {
                     smallestDistance = pathDistance;

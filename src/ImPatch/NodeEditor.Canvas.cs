@@ -129,6 +129,9 @@ public static unsafe partial class NodeEditor
             editor.GridContentBounds = ScreenSpaceToGridSpace(editor, g.CanvasRectScreenSpace);
         }
 
+        // Every link is submitted: which branches hang from which links (plan step W6).
+        ResolveJunctions(editor);
+
         // Detect ImGui interaction first, because it blocks interaction with the rest of the UI
         // (but a press with a link held ends the link, whatever it lands on: plan step W3)
 
@@ -198,6 +201,9 @@ public static unsafe partial class NodeEditor
                 DrawLink(editor, linkIdx);
             }
         }
+
+        // The dots branches hang from, over the links (plan step W6).
+        DrawJunctionDots(editor);
 
         // Render the click interaction UI elements (partial links, box selector) on top of everything
         // else.
@@ -580,6 +586,7 @@ public static unsafe partial class NodeEditor
         link.ColorStyle.OutlineSelected = g.Style.Colors[(int)NodesCol.LinkOutlineSelected];
         link.LayoutStyle.Thickness = g.Style.LinkThickness;
         link.LayoutStyle.OutlineThickness = g.Style.LinkOutlineThickness;
+        link.HasJunction = false; // set again by the overloads that take a junction (plan step W6)
 
         link.Points.Clear();
         link.Points.AddRange(points);
