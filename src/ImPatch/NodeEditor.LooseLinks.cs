@@ -181,7 +181,9 @@ public static partial class NodeEditor
         LinkData link = editor.Links.Pool[linkIdx];
         PinData startPin = editor.Pins.Pool[link.StartPinIdx];
         Span<Vector2> knots = KnotsOf(editor, link, out Vector2 startWay);
-        DrawLinkPath(knots, startWay, color, link.LayoutStyle.Thickness, outlineColor, link.LayoutStyle.OutlineThickness, g.Style.LinkLineSegmentsPerLength);
+        DrawLinkPath(
+            knots, startWay, color, link.LayoutStyle.Thickness, outlineColor, link.LayoutStyle.OutlineThickness,
+            g.Style.LinkLineSegmentsPerLength, link.LayoutStyle.Slack);
         DrawLooseEndPlug(GridSpaceToScreenSpace(editor, link.LooseEnd), startPin.Type, color, outlineColor, link.LayoutStyle.OutlineThickness);
         DrawLinkPointsWhileShown(editor, linkIdx, hovered, selected, color, outlineColor);
     }
@@ -200,7 +202,8 @@ public static partial class NodeEditor
             startWay,
             color,
             link.LayoutStyle.Thickness * editor.MiniMapScaling,
-            G.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling);
+            G.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling,
+            link.LayoutStyle.Slack);
     }
 
     /// <summary>Whether the box selector touches a loose link: its curve, or
@@ -214,7 +217,7 @@ public static partial class NodeEditor
             return true;
         }
         Span<Vector2> knots = KnotsOf(editor, link, out Vector2 startWay);
-        return RectangleOverlapsLinkPath(box, knots, startWay);
+        return RectangleOverlapsLinkPath(box, knots, startWay, link.LayoutStyle.Slack);
     }
 
     // ----- picking up and leaving loose

@@ -134,12 +134,13 @@ internal struct LinkColorStyle
     public uint Base, Hovered, Selected, Outline, OutlineHovered, OutlineSelected;
 }
 
-/// <summary>A link's widths, taken from the style at <c>Link</c>, as a
-/// node's layout values are at <c>BeginNode</c>. Not in imnodes, which read
-/// the thickness from the style when the editor ended.</summary>
+/// <summary>A link's widths and slack (plan step W8), taken from the style
+/// at <c>Link</c>, as a node's layout values are at <c>BeginNode</c>. Not in
+/// imnodes, which read the thickness from the style when the editor
+/// ended.</summary>
 internal struct LinkLayoutStyle
 {
-    public float Thickness, OutlineThickness;
+    public float Thickness, OutlineThickness, Slack;
 }
 
 /// <summary>imnodes' <c>ImLinkData</c>, with the link's widths and bend

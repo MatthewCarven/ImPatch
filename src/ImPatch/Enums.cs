@@ -132,6 +132,12 @@ public enum NodesStyleVar
     /// <summary>The radius of the dot a branch hangs from, in screen pixels
     /// (plan step W6). Not in imnodes.</summary>
     JunctionDotRadius,
+
+    /// <summary>How much longer than its straight path a link hangs, as a
+    /// fraction, so it sags (plan step W8); taken per link at
+    /// <see cref="NodeEditor.Link"/>. Zero, the default, draws imnodes'
+    /// curve. Not in imnodes.</summary>
+    LinkSlack,
     Count,
 }
 

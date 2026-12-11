@@ -591,6 +591,7 @@ public static unsafe partial class NodeEditor
         link.ColorStyle.OutlineSelected = g.Style.Colors[(int)NodesCol.LinkOutlineSelected];
         link.LayoutStyle.Thickness = g.Style.LinkThickness;
         link.LayoutStyle.OutlineThickness = g.Style.LinkOutlineThickness;
+        link.LayoutStyle.Slack = g.Style.LinkSlack;
         link.HasJunction = false; // set again by the overloads that take a junction (plan step W6)
         TakeLinkLabel(link);
 

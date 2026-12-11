@@ -70,6 +70,26 @@ public sealed class NodesStyle
     /// in imnodes.</summary>
     public float JunctionDotRadius = 5f;
 
+    /// <summary>
+    /// How much longer than its straight path a link hangs, as a fraction
+    /// (0.05 is 5 %), so it sags as a cable would (plan step W8). Each piece
+    /// of the curve between its knots (pins, bend points, a free end, a
+    /// branch's dot) droops below the curve imnodes draws, most at its
+    /// middle, by its horizontal span times √(105 · slack / 256), which
+    /// makes a level piece about <c>slack</c> longer than a straight line;
+    /// so a wider piece droops further, one running straight up or down
+    /// not at all, and the drawing keeps its shape at any zoom. The droop
+    /// is 16 t²(1 − t)² of that along the piece, so the curve leaves and
+    /// reaches every knot as before (level at a pin) and the pieces still
+    /// meet smoothly. Hover, the box selector, the minimap,
+    /// a point added by a double-click, a branch's new point and a label all
+    /// follow the curve as it hangs. Taken per link at
+    /// <see cref="NodeEditor.Link"/>; the link being made takes the value
+    /// current when the editor ends. Zero, the default (or less), draws and
+    /// hit-tests imnodes' curve exactly. Not in imnodes.
+    /// </summary>
+    public float LinkSlack;
+
     /// <summary>The size of the text of link and pin labels
     /// (<see cref="NodeEditor.SetNextLinkLabel"/>, <see cref="NodeEditor.SetNextPinLabel"/>),
     /// in screen pixels, so a label stays legible at any zoom an app gives
@@ -148,6 +168,7 @@ public sealed class NodesStyle
             case NodesStyleVar.LooseEndPlugSize: return ref LooseEndPlugSize;
             case NodesStyleVar.LooseEndHoverRadius: return ref LooseEndHoverRadius;
             case NodesStyleVar.JunctionDotRadius: return ref JunctionDotRadius;
+            case NodesStyleVar.LinkSlack: return ref LinkSlack;
             default:
                 found = false;
                 return ref GridSpacing;

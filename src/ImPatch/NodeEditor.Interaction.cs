@@ -347,11 +347,11 @@ public static partial class NodeEditor
                 {
                     Span<Vector2> knots = LinkKnots(editor, start, end, pinStart.Type, link.Points);
                     Vector2 startWay = HangFromJunction(editor, link, knots);
-                    overlaps = RectangleOverlapsLinkPath(boxRect, knots, startWay);
+                    overlaps = RectangleOverlapsLinkPath(boxRect, knots, startWay, link.LayoutStyle.Slack);
                 }
                 else
                 {
-                    overlaps = RectangleOverlapsLink(boxRect, start, end, pinStart.Type);
+                    overlaps = RectangleOverlapsLink(boxRect, start, end, pinStart.Type, link.LayoutStyle.Slack);
                 }
                 if (overlaps)
                 {
@@ -853,7 +853,7 @@ public static partial class NodeEditor
                     continue;
                 }
                 Span<Vector2> looseKnots = KnotsOf(Editor, link, out Vector2 looseWay);
-                float looseDistance = GetDistanceToLinkPath(looseKnots, looseWay, g.MousePos);
+                float looseDistance = GetDistanceToLinkPath(looseKnots, looseWay, link.LayoutStyle.Slack, g.MousePos);
                 if (looseDistance < g.Style.LinkHoverDistance && looseDistance < smallestDistance)
                 {
                     smallestDistance = looseDistance;
@@ -883,7 +883,7 @@ public static partial class NodeEditor
             {
                 Span<Vector2> knots = LinkKnots(Editor, startPin.Pos, endPin.Pos, startPin.Type, link.Points);
                 Vector2 startWay = HangFromJunction(Editor, link, knots);
-                float pathDistance = GetDistanceToLinkPath(knots, startWay, g.MousePos);
+                float pathDistance = GetDistanceToLinkPath(knots, startWay, link.LayoutStyle.Slack, g.MousePos);
                 if (pathDistance < g.Style.LinkHoverDistance && pathDistance < smallestDistance)
                 {
                     smallestDistance = pathDistance;
@@ -895,7 +895,8 @@ public static partial class NodeEditor
             // TODO: the calculated CubicBeziers could be cached since we generate them again when
             // rendering the links
 
-            CubicBezier cubicBezier = GetCubicBezier(startPin.Pos, endPin.Pos, startPin.Type, g.Style.LinkLineSegmentsPerLength);
+            CubicBezier cubicBezier = GetCubicBezier(
+                startPin.Pos, endPin.Pos, startPin.Type, g.Style.LinkLineSegmentsPerLength, link.LayoutStyle.Slack);
 
             // The distance test
             {

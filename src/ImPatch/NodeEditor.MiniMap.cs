@@ -212,7 +212,8 @@ public static unsafe partial class NodeEditor
                 startWay,
                 linkColor,
                 link.LayoutStyle.Thickness * editor.MiniMapScaling,
-                g.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling);
+                g.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling,
+                link.LayoutStyle.Slack);
             return;
         }
 
@@ -220,11 +221,18 @@ public static unsafe partial class NodeEditor
             ScreenSpaceToMiniMapSpace(editor, startPin.Pos),
             ScreenSpaceToMiniMapSpace(editor, endPin.Pos),
             startPin.Type,
-            g.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling);
+            g.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling,
+            link.LayoutStyle.Slack);
 
         // The link's own thickness, scaled (imnodes scaled the style's, read
         // here, for every link). No outline: the minimap draws every link in
-        // one colour, at a fraction of a pixel's outline.
+        // one colour, at a fraction of a pixel's outline. A sagging link
+        // (plan step W8) hangs here too, its droop scaled with its length.
+        if (cubicBezier.Sag != 0f)
+        {
+            StrokeCurve(cubicBezier, linkColor, link.LayoutStyle.Thickness * editor.MiniMapScaling);
+            return;
+        }
         g.CanvasDrawList.AddBezierCubic(
             cubicBezier.P0,
             cubicBezier.P1,

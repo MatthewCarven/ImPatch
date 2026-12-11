@@ -326,7 +326,8 @@ public static partial class NodeEditor
             return;
         }
 
-        CubicBezier cubicBezier = GetCubicBezier(startPin.Pos, endPin.Pos, startPin.Type, g.Style.LinkLineSegmentsPerLength);
+        CubicBezier cubicBezier = GetCubicBezier(
+            startPin.Pos, endPin.Pos, startPin.Type, g.Style.LinkLineSegmentsPerLength, link.LayoutStyle.Slack);
         DrawLinkCurve(
             cubicBezier,
             linkColor,
@@ -341,12 +342,23 @@ public static partial class NodeEditor
     /// thickness on each side (not in imnodes, which drew the curve alone,
     /// at the style's thickness). Each link is drawn whole, outline then
     /// curve, so a link crossing an earlier one crosses that one's curve
-    /// with its outline too.
+    /// with its outline too. A sagging curve (plan step W8) is stroked
+    /// through its points as the cubic's are, with their droop.
     /// </summary>
     private static void DrawLinkCurve(
         in CubicBezier cubicBezier, uint color, float thickness, uint outlineColor, float outlineThickness)
     {
         ImDrawListPtr drawList = G.CanvasDrawList;
+        if (cubicBezier.Sag != 0f)
+        {
+            if (outlineThickness > 0f)
+            {
+                StrokeCurve(cubicBezier, outlineColor, thickness + 2f * outlineThickness);
+            }
+            StrokeCurve(cubicBezier, color, thickness);
+            return;
+        }
+
         if (outlineThickness > 0f)
         {
             drawList.AddBezierCubic(
@@ -367,5 +379,37 @@ public static partial class NodeEditor
             color,
             thickness,
             cubicBezier.NumSegments);
+    }
+
+    /// <summary>One curve as one stroke, as ImGui's <c>AddBezierCubic</c>
+    /// strokes it: from its start through its points.</summary>
+    private static void StrokeCurve(in CubicBezier cubicBezier, uint color, float thickness)
+    {
+        ImDrawListPtr drawList = G.CanvasDrawList;
+        drawList.PathLineTo(cubicBezier.P0);
+        PathCurveTo(drawList, cubicBezier);
+        drawList.PathStroke(color, ImDrawFlags.None, thickness);
+    }
+
+    /// <summary>
+    /// Adds a curve's points after its start to the draw list's path: ImGui's
+    /// own <c>PathBezierCubicCurveTo</c> for imnodes' curve, which with no
+    /// sag draws exactly as before; for a sagging one (plan step W8), the
+    /// same points (t = i / segments, as ImGui steps) each dropped by its
+    /// droop (<see cref="EvalCurve"/>), so the stroke is the curve that
+    /// hover and the box selector test.
+    /// </summary>
+    private static void PathCurveTo(ImDrawListPtr drawList, in CubicBezier cubicBezier)
+    {
+        if (cubicBezier.Sag == 0f)
+        {
+            drawList.PathBezierCubicCurveTo(cubicBezier.P1, cubicBezier.P2, cubicBezier.P3, cubicBezier.NumSegments);
+            return;
+        }
+        float tStep = 1.0f / cubicBezier.NumSegments;
+        for (int i = 1; i <= cubicBezier.NumSegments; ++i)
+        {
+            drawList.PathLineTo(EvalCurve(cubicBezier, tStep * i));
+        }
     }
 }

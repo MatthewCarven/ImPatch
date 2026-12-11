@@ -187,7 +187,8 @@ public static unsafe partial class NodeEditor
                     g.Style.LinkThickness,
                     g.Style.Colors[(int)NodesCol.LinkOutline],
                     g.Style.LinkOutlineThickness,
-                    g.Style.LinkLineSegmentsPerLength);
+                    g.Style.LinkLineSegmentsPerLength,
+                    g.Style.LinkSlack);
                 if (branch)
                 {
                     DrawDotOfLinkBeingMade(editor, knots[0]);
@@ -196,7 +197,7 @@ public static unsafe partial class NodeEditor
             }
         }
 
-        CubicBezier cubicBezier = GetCubicBezier(startPos, endPos, startPin.Type, g.Style.LinkLineSegmentsPerLength);
+        CubicBezier cubicBezier = GetCubicBezier(startPos, endPos, startPin.Type, g.Style.LinkLineSegmentsPerLength, g.Style.LinkSlack);
         DrawLinkCurve(
             cubicBezier,
             g.Style.Colors[(int)NodesCol.Link],

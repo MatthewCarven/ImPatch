@@ -109,7 +109,8 @@ public static partial class NodeEditor
     // ----- placing them
 
     /// <summary>The point half way along a piece of curve, by the length of
-    /// the polyline it is drawn as, and that length.</summary>
+    /// the polyline it is drawn as (drooping, when it sags: plan step W8),
+    /// and that length.</summary>
     private static Vector2 MiddleOf(in CubicBezier piece, out float length)
     {
         int segments = piece.NumSegments;
@@ -117,7 +118,7 @@ public static partial class NodeEditor
         Vector2 last = piece.P0;
         for (int i = 1; i <= segments; ++i)
         {
-            Vector2 next = EvalCubicBezier(i / (float)segments, piece.P0, piece.P1, piece.P2, piece.P3);
+            Vector2 next = EvalCurve(piece, i / (float)segments);
             length += Vector2.Distance(last, next);
             last = next;
         }
@@ -126,7 +127,7 @@ public static partial class NodeEditor
         last = piece.P0;
         for (int i = 1; i <= segments; ++i)
         {
-            Vector2 next = EvalCubicBezier(i / (float)segments, piece.P0, piece.P1, piece.P2, piece.P3);
+            Vector2 next = EvalCurve(piece, i / (float)segments);
             float step = Vector2.Distance(last, next);
             if (walked + step >= half && step > 0f)
             {
@@ -141,16 +142,17 @@ public static partial class NodeEditor
     /// <summary>
     /// Where a link's label sits: the middle, by length, of the longest piece
     /// of its curve through <paramref name="knots"/> (the first of equal
-    /// pieces), so off every knot.
+    /// pieces), so off every knot; on a sagging link (plan step W8), the
+    /// piece as it hangs.
     /// </summary>
-    private static Vector2 LinkLabelAnchor(ReadOnlySpan<Vector2> knots, Vector2 startWay)
+    private static Vector2 LinkLabelAnchor(ReadOnlySpan<Vector2> knots, Vector2 startWay, float slack)
     {
         float lineSegmentsPerLength = G.Style.LinkLineSegmentsPerLength;
         Vector2 anchor = knots[0];
         float longest = -1f;
         for (int i = 0; i + 1 < knots.Length; ++i)
         {
-            CubicBezier piece = GetLinkPiece(knots, i, lineSegmentsPerLength, startWay);
+            CubicBezier piece = GetLinkPiece(knots, i, lineSegmentsPerLength, startWay, slack);
             Vector2 middle = MiddleOf(piece, out float length);
             if (length > longest)
             {
@@ -215,7 +217,7 @@ public static partial class NodeEditor
             }
 
             Span<Vector2> knots = KnotsOf(editor, link, out Vector2 startWay);
-            Vector2 anchor = LinkLabelAnchor(knots, startWay);
+            Vector2 anchor = LinkLabelAnchor(knots, startWay, link.LayoutStyle.Slack);
             Vector2 size = LabelTagSize(link.Label);
             Vector2 min = Floor(anchor - 0.5f * size);
             Rect tag = new(min, min + size);

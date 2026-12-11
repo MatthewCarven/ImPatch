@@ -12,11 +12,60 @@ namespace CSharpSynthRack.Nodes;
 public static partial class NodeEditor
 {
     /// <summary>A link's curve: its four control points and how many straight
-    /// segments draw and test it.</summary>
+    /// segments draw and test it; and, not in imnodes, how far it droops
+    /// (plan step W8).</summary>
     internal struct CubicBezier
     {
         public Vector2 P0, P1, P2, P3;
         public int NumSegments;
+
+        /// <summary>How far the curve hangs below the cubic at its middle, in
+        /// the curve's own pixels (<see cref="Droop"/>): zero, imnodes'
+        /// curve.</summary>
+        public float Sag;
+    }
+
+    /// <summary>
+    /// How a sagging piece's droop is shared along it (plan step W8): 16
+    /// t²(1 − t)², zero at both ends with no slope there, one at the middle.
+    /// So the curve still leaves and reaches every knot on the way it did,
+    /// level at a pin and along the bisector at a bend point, and the pieces
+    /// still meet smoothly; between, it hangs.
+    /// </summary>
+    internal static float Droop(float t)
+    {
+        float u = t * (1f - t);
+        return 16f * u * u;
+    }
+
+    /// <summary>
+    /// The droop at a piece's middle for <paramref name="slack"/> (how much
+    /// longer than its straight path the piece hangs, as a fraction; plan
+    /// step W8): the piece's horizontal span times √(105 · slack / 256). A
+    /// level piece drooping by <see cref="Droop"/> is longer than its chord
+    /// by 256/105 · sag² / chord to first order, so the drawn piece is about
+    /// <paramref name="slack"/> longer than a straight one. A cable droops
+    /// across the way it spans, not along it, so a piece running straight
+    /// down droops not at all, and a steep one only a little: drooping by
+    /// its whole length, a steep piece dipped below the jack it runs level
+    /// into and hooked back up. Zero or less, or not a number, gives no sag.
+    /// </summary>
+    internal static float SagFor(float span, float slack) =>
+        slack > 0f ? span * MathF.Sqrt(SagPerSlack * slack) : 0f;
+
+    /// <summary>105/256: see <see cref="SagFor"/>.</summary>
+    private const float SagPerSlack = 105f / 256f;
+
+    /// <summary>A point of the curve: the cubic, and its droop when it
+    /// sags. With no sag it is <see cref="EvalCubicBezier"/> exactly.</summary>
+    internal static Vector2 EvalCurve(in CubicBezier cb, float t)
+    {
+        Vector2 p = EvalCubicBezier(t, cb.P0, cb.P1, cb.P2, cb.P3);
+        if (cb.Sag != 0f)
+        {
+            p.Y += cb.Sag * Droop(t);
+        }
+        return p;
     }
 
     internal static Vector2 EvalCubicBezier(float t, Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3)
@@ -44,7 +93,7 @@ public static partial class NodeEditor
         float tStep = 1.0f / numSegments;
         for (int i = 1; i <= numSegments; ++i)
         {
-            Vector2 pCurrent = EvalCubicBezier(tStep * i, cb.P0, cb.P1, cb.P2, cb.P3);
+            Vector2 pCurrent = EvalCurve(cb, tStep * i);
             Vector2 pLine = LineClosestPoint(pLast, pCurrent, p);
             float dist = LengthSqr(p - pLine);
             if (dist < pClosestDist)
@@ -65,8 +114,9 @@ public static partial class NodeEditor
         return MathF.Sqrt(LengthSqr(toCurve));
     }
 
-    /// <summary>A box round the curve's control points, grown by the link
-    /// hover distance.</summary>
+    /// <summary>A box round the curve's control points, reaching down as far
+    /// as it sags (not in imnodes, plan step W8), grown by the link hover
+    /// distance.</summary>
     internal static Rect GetContainingRectForCubicBezier(in CubicBezier cb)
     {
         Vector2 min = new(ImMin(cb.P0.X, cb.P3.X), ImMin(cb.P0.Y, cb.P3.Y));
@@ -77,6 +127,7 @@ public static partial class NodeEditor
         Rect rect = new(min, max);
         rect.Add(cb.P1);
         rect.Add(cb.P2);
+        rect.Max.Y += cb.Sag; // the cubic stays inside its control points, and the droop adds at most this
         rect.Expand(new Vector2(hoverDistance, hoverDistance));
 
         return rect;
@@ -84,8 +135,11 @@ public static partial class NodeEditor
 
     /// <summary>The curve from an output to an input: it leaves and arrives
     /// horizontally, a quarter of its straight length out. A link that starts
-    /// at an input is turned round first.</summary>
-    internal static CubicBezier GetCubicBezier(Vector2 start, Vector2 end, AttributeType startType, float lineSegmentsPerLength)
+    /// at an input is turned round first. With <paramref name="slack"/> above
+    /// zero it sags (<see cref="SagFor"/>; plan step W8, not in
+    /// imnodes).</summary>
+    internal static CubicBezier GetCubicBezier(
+        Vector2 start, Vector2 end, AttributeType startType, float lineSegmentsPerLength, float slack = 0f)
     {
         Check.Assert(startType == AttributeType.Input || startType == AttributeType.Output, "a link starts at an input or an output");
         if (startType == AttributeType.Input)
@@ -101,6 +155,7 @@ public static partial class NodeEditor
         cubicBezier.P2 = end - offset;
         cubicBezier.P3 = end;
         cubicBezier.NumSegments = Math.Max((int)(linkLength * lineSegmentsPerLength), 1);
+        cubicBezier.Sag = SagFor(MathF.Abs(end.X - start.X), slack);
         return cubicBezier;
     }
 
@@ -153,11 +208,11 @@ public static partial class NodeEditor
 
     internal static bool RectangleOverlapsBezier(Rect rectangle, in CubicBezier cubicBezier)
     {
-        Vector2 current = EvalCubicBezier(0f, cubicBezier.P0, cubicBezier.P1, cubicBezier.P2, cubicBezier.P3);
+        Vector2 current = EvalCurve(cubicBezier, 0f);
         float dt = 1.0f / cubicBezier.NumSegments;
         for (int s = 0; s < cubicBezier.NumSegments; ++s)
         {
-            Vector2 next = EvalCubicBezier((s + 1) * dt, cubicBezier.P0, cubicBezier.P1, cubicBezier.P2, cubicBezier.P3);
+            Vector2 next = EvalCurve(cubicBezier, (s + 1) * dt);
             if (RectangleOverlapsLineSegment(rectangle, current, next))
             {
                 return true;
@@ -168,9 +223,12 @@ public static partial class NodeEditor
     }
 
     /// <summary>Whether the box selector touches the link: a quick test of
-    /// the box round its ends first, then its segments.</summary>
-    internal static bool RectangleOverlapsLink(Rect rectangle, Vector2 start, Vector2 end, AttributeType startType)
+    /// the box round its ends first (reaching down as far as it sags, plan
+    /// step W8), then its segments.</summary>
+    internal static bool RectangleOverlapsLink(Rect rectangle, Vector2 start, Vector2 end, AttributeType startType, float slack = 0f)
     {
+        CubicBezier cubicBezier = GetCubicBezier(start, end, startType, G.Style.LinkLineSegmentsPerLength, slack);
+
         // First level: simple rejection test via rectangle overlap:
 
         Rect lrect = new(start, end);
@@ -183,6 +241,7 @@ public static partial class NodeEditor
         {
             (lrect.Min.Y, lrect.Max.Y) = (lrect.Max.Y, lrect.Min.Y);
         }
+        lrect.Max.Y += cubicBezier.Sag;
 
         if (rectangle.Overlaps(lrect))
         {
@@ -197,7 +256,6 @@ public static partial class NodeEditor
             // Second level of refinement: do a more expensive test against the
             // link
 
-            CubicBezier cubicBezier = GetCubicBezier(start, end, startType, G.Style.LinkLineSegmentsPerLength);
             return RectangleOverlapsBezier(rectangle, cubicBezier);
         }
 
