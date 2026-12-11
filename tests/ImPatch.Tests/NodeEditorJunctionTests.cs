@@ -34,7 +34,7 @@ public sealed class NodeEditorJunctionTests
     /// <summary>The colours, unlike anything else drawn: the link being made
     /// (the style's), the trunks and branches the bench submits (its own),
     /// and the style's states.</summary>
-    private const uint MadeColour = 0xFF20C0A0, TrunkColour = 0xFF3050D0, BranchColour = 0xFFD0A030;
+    private const uint MadeColour = 0xFF20C0A0, TrunkColour = 0xFF3050D0, BranchColour = 0xFFD0A030, TwigColour = 0xFF50F070;
 
     private const uint HoveredColour = 0xFFC02040, SelectedColour = 0xFF4060E0;
 
@@ -70,6 +70,44 @@ public sealed class NodeEditorJunctionTests
         }
         bench.Settle();
         return (trunk, branch);
+    }
+
+    /// <summary>A trunk (link 1, node 1 to node 3) through one point 60 px
+    /// straight below node 1's output pin: a sharp, lopsided corner, where
+    /// the way the trunk runs through the point is neither level, nor along
+    /// the trunk's chord, nor along its way out of the point.</summary>
+    private static Cable Lopsided(Bench bench)
+    {
+        Cable trunk = new() { Id = 1, Start = Out(1), End = In(3), Colour = TrunkColour };
+        trunk.Points.Add(bench.ToGrid(bench.OutPin(1) + new Vector2(0, 60)));
+        bench.Cables.Add(trunk);
+        bench.Settle();
+        return trunk;
+    }
+
+    /// <summary>The standard scene with a branch of the branch: link 2 bent
+    /// through a point up and to the right of its dot, and link 3 (node 1 to
+    /// node 4) hanging from that point.</summary>
+    private static (Cable Trunk, Cable Branch, Cable Twig) Chain(Bench bench)
+    {
+        var (trunk, branch) = Standard(bench);
+        branch.Points.Add(trunk.Points[0] + new Vector2(40, -80));
+        Cable twig = new() { Id = 3, Start = Out(1), End = In(4), Colour = TwigColour, Junction = new LinkJunction(2, 0) };
+        bench.Cables.Add(twig);
+        bench.Settle();
+        return (trunk, branch, twig);
+    }
+
+    /// <summary>How far apart two curves from <paramref name="start"/> to
+    /// <paramref name="end"/> come, leaving on two ways.</summary>
+    private static float Apart(Vector2 start, Vector2 way, Vector2 other, Vector2 end)
+    {
+        float most = 0f;
+        for (float t = 0.05f; t < 0.7f; t += 0.05f)
+        {
+            most = MathF.Max(most, Vector2.Distance(Bench.OnCurve(start, way, end, t), Bench.OnCurve(start, other, end, t)));
+        }
+        return most;
     }
 
     // ----- drawing -----
@@ -227,6 +265,56 @@ public sealed class NodeEditorJunctionTests
         Assert.InRange(bench.SpreadAcross(TrunkColour, dot, bench.WayAt(trunk, 0), 14f), 8.9f, 10f);
     }
 
+    /// <summary>The dot's radius is a style variable: pushed, it is the
+    /// radius (and the link's thickness is not); popped, it comes
+    /// back.</summary>
+    [Fact]
+    public void TheDotsRadiusCanBePushed()
+    {
+        using var bench = new Bench();
+        bench.MakeCurrent();
+        NodesStyle style = NodeEditor.GetStyle();
+        float radius = style.JunctionDotRadius, thickness = style.LinkThickness;
+        NodeEditor.PushStyleVar(NodesStyleVar.JunctionDotRadius, 9f);
+        Assert.Equal((9f, thickness), (style.JunctionDotRadius, style.LinkThickness));
+        NodeEditor.PopStyleVar();
+        Assert.Equal((radius, thickness), (style.JunctionDotRadius, style.LinkThickness));
+    }
+
+    /// <summary>Branches on two points of one trunk draw a dot on each; one
+    /// point hovered, or dragged, makes its own dot big and not the
+    /// other's.</summary>
+    [Fact]
+    public void EachPointsDotIsItsOwn()
+    {
+        using var bench = new Bench { Capture = true };
+        Cable trunk = new() { Id = 1, Start = Out(1), End = In(3), Colour = TrunkColour };
+        trunk.Points.Add(bench.Middle(Out(1), In(3)) - new Vector2(40, 0));
+        trunk.Points.Add(bench.Middle(Out(1), In(3)) + new Vector2(40, 0));
+        bench.Cables.Add(trunk);
+        bench.Cables.Add(new Cable { Id = 2, Start = Out(1), End = In(2), Colour = BranchColour, Junction = new LinkJunction(1, 0) });
+        bench.Cables.Add(new Cable { Id = 3, Start = Out(1), End = In(4), Colour = BranchColour, Junction = new LinkJunction(1, 1) });
+        bench.Settle();
+        Vector2 first = bench.ToScreen(trunk.Points[0]), second = bench.ToScreen(trunk.Points[1]);
+        Assert.InRange(bench.SpreadAcross(TrunkColour, first, bench.WayAt(trunk, 0), 9f), 4.9f, 6f);
+        Assert.InRange(bench.SpreadAcross(TrunkColour, second, bench.WayAt(trunk, 1), 9f), 4.9f, 6f);
+
+        bench.Frame(second);
+        bench.Frame(second);
+        Assert.Equal((true, 1, 1), (bench.PointHovered, bench.PointLink, bench.PointIndex));
+        Assert.InRange(bench.SpreadAcross(HoveredColour, second, bench.WayAt(trunk, 1), 12f), 7.4f, 8.6f);
+        Assert.InRange(bench.SpreadAcross(HoveredColour, first, bench.WayAt(trunk, 0), 9f), 4.9f, 6f);
+
+        bench.Frame(second, left: true);
+        Vector2 to = second + new Vector2(0, 30);
+        bench.Frame(to, left: true);
+        bench.Frame(to, left: true);
+        Assert.True(Vector2.Distance(bench.ToScreen(trunk.Points[1]), to) < 1.01f, "the point did not follow the mouse");
+        Assert.InRange(bench.SpreadAcross(SelectedColour, to, bench.WayAt(trunk, 1), 12f), 7.4f, 8.6f);
+        Assert.InRange(bench.SpreadAcross(SelectedColour, first, bench.WayAt(trunk, 0), 9f), 4.9f, 6f);
+        bench.Frame(to);
+    }
+
     /// <summary>The minimap draws a branch from its dot too.</summary>
     [Fact]
     public void TheMiniMapDrawsABranchFromItsDot()
@@ -282,13 +370,17 @@ public sealed class NodeEditorJunctionTests
     }
 
     /// <summary>The trunk no longer submitted (the app deleted it), the
-    /// branch goes back to its pin.</summary>
+    /// branch goes back to its pin, from the first frame without it (when
+    /// the library still has the trunk's slot, not in use).</summary>
     [Fact]
     public void ABranchWhoseTrunkIsGoneIsDrawnFromItsPin()
     {
         using var bench = new Bench { Capture = true };
         var (trunk, _) = Standard(bench);
         bench.Cables.Remove(trunk);
+        bench.Frame(Rest);
+        Assert.False(bench.Hangs(2));
+        Assert.True(bench.NearestDrawn(BranchColour, bench.OutPin(1)) < OnTheCurve);
         bench.Settle();
         Assert.False(bench.Hangs(2));
         Assert.True(bench.NearestDrawn(BranchColour, bench.OutPin(1)) < OnTheCurve);
@@ -336,6 +428,67 @@ public sealed class NodeEditorJunctionTests
         bench.Settle();
         Assert.True(bench.Hangs(depth + 1), "a branch with the most trunks above it");
         Assert.False(bench.Hangs(depth + 2), "a branch with one too many");
+    }
+
+    /// <summary>A branch leaves its dot on the way its trunk runs through the
+    /// point, the bisector of the trunk's two pieces there: here, where the
+    /// trunk turns sharply, not on its way out of the point.</summary>
+    [Fact]
+    public void ABranchLeavesASharpCornerOnTheWayTheTrunkRunsThrough()
+    {
+        using var bench = new Bench { Capture = true };
+        Cable trunk = Lopsided(bench);
+        bench.Cables.Add(new Cable { Id = 2, Start = Out(1), End = In(2), Colour = BranchColour, Junction = new LinkJunction(1, 0) });
+        bench.Settle();
+        Vector2 dot = bench.ToScreen(trunk.Points[0]);
+        Vector2 way = bench.WayAt(trunk, 0);
+        Vector2 onwards = Vector2.Normalize(bench.InPin(3) - dot);
+        Assert.True(Apart(dot, way, onwards, bench.InPin(2)) > 8f, "the scene's ways are too alike");
+        foreach (float t in new[] { 0.1f, 0.25f, 0.4f, 0.6f, 0.9f })
+        {
+            Vector2 expected = Bench.OnCurve(dot, way, bench.InPin(2), t);
+            Assert.True(bench.NearestDrawn(BranchColour, expected) < OnTheCurve, $"nothing drawn at t = {t}");
+        }
+    }
+
+    /// <summary>A branch of a branch leaves its dot on the way its own trunk
+    /// runs through the point, and that trunk runs from its dot, not from
+    /// the output pin.</summary>
+    [Fact]
+    public void ABranchOfABranchLeavesOnTheWayItsTrunkRunsFromItsDot()
+    {
+        using var bench = new Bench { Capture = true };
+        var (trunk, branch, _) = Chain(bench);
+        Assert.Equal((true, true), (bench.Hangs(2), bench.Hangs(3)));
+        Vector2 fork = bench.ToScreen(trunk.Points[0]), dot = bench.ToScreen(branch.Points[0]);
+        Vector2 way = NodeEditor.KnotTangent(fork, dot, bench.InPin(2));
+        Vector2 fromPin = NodeEditor.KnotTangent(bench.OutPin(1), dot, bench.InPin(2));
+        Assert.True(Apart(dot, way, fromPin, bench.InPin(4)) > 8f, "the scene's ways are too alike");
+        foreach (float t in new[] { 0.1f, 0.25f, 0.4f, 0.6f, 0.9f })
+        {
+            Vector2 expected = Bench.OnCurve(dot, way, bench.InPin(4), t);
+            Assert.True(bench.NearestDrawn(TwigColour, expected) < OnTheCurve, $"nothing drawn at t = {t}");
+        }
+    }
+
+    /// <summary>A loose branch is drawn from its dot too, on the way the
+    /// trunk runs, to its free end, and not from its pin.</summary>
+    [Fact]
+    public void ALooseBranchIsDrawnFromItsDot()
+    {
+        using var bench = new Bench { Capture = true };
+        var (trunk, branch) = Standard(bench);
+        branch.End = -1;
+        branch.LooseEnd = bench.ToGrid(Empty);
+        bench.Settle();
+        Assert.True(bench.Hangs(2));
+        Vector2 dot = bench.ToScreen(trunk.Points[0]);
+        foreach (float t in new[] { 0.1f, 0.3f, 0.6f, 0.9f })
+        {
+            Vector2 expected = Bench.OnCurve(dot, bench.WayAt(trunk, 0), Empty, t);
+            Assert.True(bench.NearestDrawn(BranchColour, expected) < OnTheCurve, $"nothing drawn at t = {t}");
+        }
+        Assert.True(bench.NearestDrawn(BranchColour, bench.OutPin(1) + new Vector2(10, 0)) > 20f, "drawn from its pin");
     }
 
     // ----- hovering and selecting -----
@@ -450,6 +603,40 @@ public sealed class NodeEditorJunctionTests
         Assert.Equal(new LinkJunction(1, 1), bench.Cables[^1].Junction);
     }
 
+    /// <summary>An Alt press on a branch's curve, away from its points, adds
+    /// the new point where the curve the branch is drawn along (from its
+    /// dot, on the trunk's way) passes nearest the press, and the new branch
+    /// hangs from it. Pressed early on the curve, where it lies farthest
+    /// (about 5 px) from the curve it would take leaving its dot
+    /// level.</summary>
+    [Fact]
+    public void AnAltPressOnABranchsCurveBranchesFromItThere()
+    {
+        using var bench = new Bench();
+        var (trunk, _) = Standard(bench);
+        Vector2 dot = bench.ToScreen(trunk.Points[0]);
+        Vector2 at = Bench.OnCurve(dot, bench.WayAt(trunk, 0), bench.InPin(2), 0.15f);
+        var level = NodeEditor.GetLinkPiece([dot, bench.InPin(2)], 0, 0.1f, Vector2.UnitX);
+        float offLevel = float.MaxValue;
+        for (float s = 0f; s <= 1f; s += 0.0005f)
+        {
+            offLevel = MathF.Min(offLevel, Vector2.Distance(at, NodeEditor.EvalCubicBezier(s, level.P0, level.P1, level.P2, level.P3)));
+        }
+        Assert.True(offLevel > 4f, $"the press is {offLevel:F1} px from the curve leaving level");
+        bench.Frame(at, alt: true);
+        Assert.Equal((true, 2), (bench.LinkHovered, bench.HoveredLink));
+        bench.Frame(at, left: true, alt: true);
+        Assert.Equal((true, 2, 0), (bench.Branching, bench.BranchTrunk, bench.BranchPoint));
+        bench.Frame(bench.InPin(4), left: true);
+        bench.Frame(bench.InPin(4));
+        Assert.Equal(1, bench.CreatedCount);
+        LinkPointEdit added = Assert.Single(bench.AllEdits);
+        Assert.Equal((LinkPointEditKind.Added, 2, 0), (added.Kind, added.LinkId, added.Index));
+        Assert.True(Vector2.Distance(bench.ToScreen(added.Position), at) < 1.5f, "the point is not where the press was");
+        bench.Settle();
+        Assert.Equal(new LinkJunction(2, 0), bench.Cables[^1].Junction);
+    }
+
     /// <summary>
     /// The branch begun on a new point leaves on the way the trunk runs
     /// there: the link being made is drawn from the dot, which is drawn over
@@ -474,9 +661,37 @@ public sealed class NodeEditorJunctionTests
             Assert.True(bench.NearestDrawn(MadeColour, expected) < OnTheCurve, $"nothing drawn at t = {t}");
         }
         Assert.True(bench.NearestDrawn(MadeColour, bench.OutPin(1) + new Vector2(10, 0)) > 20f, "drawn from the pin");
-        Assert.True(bench.SpreadAcross(TrunkColour, at, way, 9f) > 4.9f, "no dot");
+        Assert.InRange(bench.SpreadAcross(TrunkColour, at, way, 9f), 4.9f, 6f); // the dot, not big
         bench.Frame(Empty, left: true, escape: true);
         bench.Frame(Empty);
+    }
+
+    /// <summary>A branch begun on a bend point leaves on the way the trunk
+    /// runs through that point, which is neither level nor along the chord
+    /// across the point where the trunk turns sharply there.</summary>
+    [Fact]
+    public void TheBranchBeingMadeFromABendPointLeavesOnTheTrunksWay()
+    {
+        using var bench = new Bench { Capture = true };
+        Cable trunk = Lopsided(bench);
+        Vector2 dot = bench.ToScreen(trunk.Points[0]);
+        Vector2 way = bench.WayAt(trunk, 0);
+        Vector2 chord = Vector2.Normalize(bench.InPin(3) - bench.OutPin(1));
+        Vector2 to = bench.InPin(2) + new Vector2(-60, 40);
+        Assert.True(Apart(dot, way, Vector2.UnitX, to) > 8f && Apart(dot, way, chord, to) > 8f, "the scene's ways are too alike");
+
+        bench.Frame(dot, alt: true);
+        bench.Frame(dot, left: true, alt: true);
+        Assert.Equal((true, 1, 0), (bench.Branching, bench.BranchTrunk, bench.BranchPoint));
+        bench.Frame(to, left: true);
+        bench.Frame(to, left: true);
+        foreach (float t in new[] { 0.1f, 0.25f, 0.4f, 0.6f, 0.9f })
+        {
+            Vector2 expected = Bench.OnCurve(dot, way, to, t);
+            Assert.True(bench.NearestDrawn(MadeColour, expected) < OnTheCurve, $"nothing drawn at t = {t}");
+        }
+        bench.Frame(to, left: true, escape: true);
+        bench.Frame(to);
     }
 
     /// <summary>Let go of on empty canvas, the branch is left loose, the
@@ -550,6 +765,89 @@ public sealed class NodeEditorJunctionTests
         bench.Frame(to);
         bench.Settle();
         Assert.Equal(new LinkJunction(1, 0), bench.Cables[^1].Junction);
+    }
+
+    /// <summary>A held branch stays a branch through a pan begun while it
+    /// is held, and is made one after it.</summary>
+    [Fact]
+    public void AHeldBranchStaysABranchThroughAPan()
+    {
+        using var bench = new Bench(hold: true);
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(3), Colour = TrunkColour });
+        bench.Settle();
+        Vector2 at = bench.OnPiece(1, 3, 0.5f);
+        bench.Frame(at, alt: true);
+        bench.Frame(at, left: true, alt: true);
+        bench.Frame(at);
+        bench.Frame(Empty);
+        Assert.True(bench.Held && bench.Branching);
+        bench.Frame(Empty, middle: true);
+        Assert.True(bench.Branching, "not a branch as the pan began");
+        Vector2 panned = Empty + new Vector2(20, 10);
+        bench.Frame(panned, middle: true);
+        Assert.True(bench.Branching, "not a branch while panning");
+        bench.Frame(panned);
+        Assert.True(bench.Held && bench.Branching);
+        Vector2 to = bench.InPin(2);
+        bench.Frame(to);
+        bench.Frame(to);
+        bench.Frame(to, left: true);
+        Assert.Equal((1, true), (bench.CreatedCount, bench.Branching));
+        bench.Frame(to);
+        bench.Settle();
+        Assert.Equal(new LinkJunction(1, 0), bench.Cables[^1].Junction);
+    }
+
+    /// <summary>A link begun from a pin after a branch was made is plain,
+    /// though it leaves the same output.</summary>
+    [Fact]
+    public void ALinkFromAPinAfterABranchIsPlain()
+    {
+        using var bench = new Bench();
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(3), Colour = TrunkColour });
+        bench.Settle();
+        Vector2 at = bench.OnPiece(1, 3, 0.5f);
+        bench.Frame(at, alt: true);
+        bench.Frame(at, left: true, alt: true);
+        bench.Frame(bench.InPin(2), left: true);
+        bench.Frame(bench.InPin(2));
+        Assert.Equal((1, true), (bench.CreatedCount, bench.Branching));
+        bench.Settle();
+
+        bench.Frame(bench.OutPin(1));
+        bench.Frame(bench.OutPin(1), left: true);
+        Assert.Equal((true, Out(1), false), (bench.Started, bench.StartedAt, bench.Branching));
+        bench.Frame(bench.InPin(4), left: true);
+        Assert.False(bench.Branching);
+        bench.Frame(bench.InPin(4));
+        Assert.Equal((2, false), (bench.CreatedCount, bench.Branching));
+        bench.Settle();
+        Assert.Null(bench.Cables[^1].Junction);
+        Assert.Single(bench.AllEdits);
+    }
+
+    /// <summary>With links made on snapping (an input's
+    /// <see cref="AttributeFlags.EnableLinkCreationOnSnap"/>), a branch the
+    /// app does not make is reported made again as it is let go of on the
+    /// pin; its point is added once all the same.</summary>
+    [Fact]
+    public void ABranchMadeOnSnapAddsItsPointOnce()
+    {
+        using var bench = new Bench { SnapCreates = true, Refuses = true };
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(3), Colour = TrunkColour });
+        bench.Settle();
+        Vector2 at = bench.OnPiece(1, 3, 0.5f);
+        bench.Frame(at, alt: true);
+        bench.Frame(at, left: true, alt: true);
+        Vector2 to = bench.InPin(2);
+        bench.Frame((at + to) * 0.5f, left: true);
+        bench.Frame(to, left: true);
+        Assert.Equal((1, true), (bench.CreatedCount, bench.Branching));
+        bench.Frame(to, left: true);
+        bench.Frame(to);
+        Assert.Equal((2, true), (bench.CreatedCount, bench.Branching));
+        LinkPointEdit added = Assert.Single(bench.AllEdits);
+        Assert.Equal((LinkPointEditKind.Added, 1, 0), (added.Kind, added.LinkId, added.Index));
     }
 
     /// <summary>The detach modifier held as well detaches the link, as
@@ -755,7 +1053,10 @@ public sealed class NodeEditorJunctionTests
         Assert.Equal(NodeEditor.TrunkBeingMade, bench.TrunkSlotOf(2));
         Assert.True(bench.NearestDrawn(BranchColour, dot) < OnTheCurve, "the branch is not drawn from the dot");
         Assert.True(bench.NearestDrawn(BranchColour, bench.OutPin(1)) > 30f, "the branch is drawn from its pin");
-        Assert.True(bench.SpreadAcross(MadeColour, dot, bench.WayAt(trunk, 0), 9f) > 4.9f, "no dot");
+        // (across the way the link being made runs through the point, which
+        // its own stroke barely spreads across)
+        Vector2 across = NodeEditor.KnotTangent(bench.OutPin(1), dot, to);
+        Assert.InRange(bench.SpreadAcross(MadeColour, dot, across, 9f), 4.9f, 6f);
 
         bench.Frame(bench.InPin(4), left: true);
         bench.Frame(bench.InPin(4));
@@ -764,6 +1065,63 @@ public sealed class NodeEditorJunctionTests
         Assert.Equal(new LinkJunction(replugged.Id, 0), branch.Junction);
         bench.Settle();
         Assert.True(bench.Hangs(2));
+    }
+
+    /// <summary>A branch on a point the link being made lacks (the app hangs
+    /// every branch of a re-plugged trunk from it) hangs from
+    /// nothing.</summary>
+    [Fact]
+    public void ABranchOnAPointTheLinkBeingMadeLacksHangsFromNothing()
+    {
+        using var bench = new Bench();
+        var (trunk, _) = Standard(bench);
+        Cable past = new() { Id = 3, Start = Out(1), End = In(4), Colour = BranchColour, Junction = new LinkJunction(1, 1) };
+        bench.Cables.Add(past);
+        bench.Settle();
+        Assert.False(bench.Hangs(3));
+        Vector2 at = Bench.OnCurve(bench.ToScreen(trunk.Points[0]), bench.WayAt(trunk, 0), bench.InPin(3), 0.8f);
+        bench.Frame(at, ctrl: true);
+        bench.Frame(at, left: true, ctrl: true);
+        Assert.Equal((1, LinkJunction.BeingMade(1)), (bench.LastDestroyed, past.Junction));
+        bench.Frame(Empty, left: true);
+        bench.Frame(Empty, left: true);
+        Assert.Equal((NodeEditor.TrunkBeingMade, -1), (bench.TrunkSlotOf(2), bench.TrunkSlotOf(3)));
+        bench.Frame(Empty, left: true, escape: true);
+        bench.Frame(Empty);
+    }
+
+    /// <summary>A branch detached at its input end with a branch of its own:
+    /// the app hangs that one from the link being made, and it leaves its
+    /// dot on the way the link being made runs through its point, from that
+    /// link's own dot towards the mouse.</summary>
+    [Fact]
+    public void ABranchOfABranchBeingDraggedLeavesOnTheWayTheLinkBeingMadeRuns()
+    {
+        using var bench = new Bench { Capture = true };
+        var (trunk, branch, twig) = Chain(bench);
+        Vector2 fork = bench.ToScreen(trunk.Points[0]), dot = bench.ToScreen(branch.Points[0]);
+        var last = NodeEditor.GetLinkPiece([fork, dot, bench.InPin(2)], 1, 0.1f, bench.WayAt(trunk, 0));
+        Vector2 at = NodeEditor.EvalCubicBezier(0.8f, last.P0, last.P1, last.P2, last.P3);
+        bench.Frame(at, ctrl: true);
+        bench.Frame(at, left: true, ctrl: true);
+        Assert.Equal((2, true), (bench.LastDestroyed, bench.Branching));
+        Assert.Equal(LinkJunction.BeingMade(0), twig.Junction);
+        Vector2 to = bench.InPin(2) + new Vector2(-30, 60);
+        bench.Frame(to, left: true);
+        bench.Frame(to, left: true);
+        Assert.Equal(NodeEditor.TrunkBeingMade, bench.TrunkSlotOf(3));
+        Vector2 way = NodeEditor.KnotTangent(fork, dot, to);
+        Vector2 fromPin = NodeEditor.KnotTangent(bench.OutPin(1), dot, to);
+        Vector2 toCorner = NodeEditor.KnotTangent(fork, dot, Vector2.Zero);
+        Assert.True(Apart(dot, way, fromPin, bench.InPin(4)) > 8f && Apart(dot, way, toCorner, bench.InPin(4)) > 8f,
+            "the scene's ways are too alike");
+        foreach (float t in new[] { 0.1f, 0.25f, 0.4f, 0.6f, 0.9f })
+        {
+            Vector2 expected = Bench.OnCurve(dot, way, bench.InPin(4), t);
+            Assert.True(bench.NearestDrawn(TwigColour, expected) < OnTheCurve, $"nothing drawn at t = {t}");
+        }
+        bench.Frame(to, left: true, escape: true);
+        bench.Frame(to);
     }
 
     /// <summary>A trunk being re-plugged that is dropped instead: the app
@@ -927,6 +1285,12 @@ public sealed class NodeEditorJunctionTests
         public readonly List<LinkPointEdit> AllEdits = new(1024);
 
         public bool MiniMap, Editable, Hold, Capture;
+
+        /// <summary>Every attribute makes links on snapping
+        /// (<see cref="AttributeFlags.EnableLinkCreationOnSnap"/>), and the
+        /// bench makes no link the library reports made.</summary>
+        public bool SnapCreates, Refuses;
+
         public ModifierKey BranchModifier = ModifierKey.Alt;
 
         public readonly List<(Vector2 Pos, uint Col)> Vertices = [];
@@ -1137,13 +1501,15 @@ public sealed class NodeEditorJunctionTests
         }
 
         public void Frame(
-            Vector2 mouse, bool left = false, bool right = false, bool ctrl = false, bool alt = false, bool escape = false)
+            Vector2 mouse, bool left = false, bool right = false, bool ctrl = false, bool alt = false, bool escape = false,
+            bool middle = false)
         {
             MakeCurrent();
             var io = ImGui.GetIO();
             io.AddMousePosEvent(mouse.X, mouse.Y);
             io.AddMouseButtonEvent(0, left);
             io.AddMouseButtonEvent(1, right);
+            io.AddMouseButtonEvent(2, middle);
             io.AddKeyEvent(ImGuiKey.LeftCtrl, ctrl);
             io.AddKeyEvent(ImGuiKey.ModCtrl, ctrl);
             io.AddKeyEvent(ImGuiKey.LeftAlt, alt);
@@ -1161,7 +1527,9 @@ public sealed class NodeEditorJunctionTests
                 ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
                 ImGuiWindowFlags.NoBringToFrontOnFocus);
             NodeEditor.BeginNodeEditor();
+            if (SnapCreates) NodeEditor.PushAttributeFlag(AttributeFlags.EnableLinkCreationOnSnap);
             for (int id = 1; id <= 4; id++) DrawNode(id);
+            if (SnapCreates) NodeEditor.PopAttributeFlag();
             foreach (Cable cable in Cables)
             {
                 Submit(cable);
@@ -1214,9 +1582,12 @@ public sealed class NodeEditorJunctionTests
             {
                 CreatedCount++;
                 (LastCreatedStart, LastCreatedEnd) = (createdStart, createdEnd);
-                Cable made = Make(createdStart);
-                made.End = createdEnd;
-                Replug(made);
+                if (!Refuses)
+                {
+                    Cable made = Make(createdStart);
+                    made.End = createdEnd;
+                    Replug(made);
+                }
             }
             if (Dropped)
             {
