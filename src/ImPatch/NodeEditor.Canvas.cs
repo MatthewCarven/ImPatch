@@ -41,6 +41,7 @@ public static unsafe partial class NodeEditor
         g.HoveredPinIdx = -1;
         g.DeletedLinkIdx = -1;
         g.SnapLinkIdx = -1;
+        g.MiniMapWindowHovered = false;
 
         g.NodeIndicesOverlappingWithMouse.Clear();
 
@@ -97,6 +98,10 @@ public static unsafe partial class NodeEditor
                     DrawGrid(editor, canvasSize);
                 }
             }
+
+            // With a link held, no node's control takes the mouse (plan
+            // step W3, NodeEditor.HeldLink.cs).
+            HoldTheMouseForTheHeldLink(editor);
         }
     }
 
@@ -121,8 +126,9 @@ public static unsafe partial class NodeEditor
         }
 
         // Detect ImGui interaction first, because it blocks interaction with the rest of the UI
+        // (but a press with a link held ends the link, whatever it lands on: plan step W3)
 
-        if (g.LeftMouseClicked && ImGui.IsAnyItemActive())
+        if (g.LeftMouseClicked && ImGui.IsAnyItemActive() && !editor.ClickInteraction.LinkCreation.Held)
         {
             editor.ClickInteraction.Type = ClickInteractionType.ImGuiItem;
         }
@@ -195,7 +201,17 @@ public static unsafe partial class NodeEditor
 
         if (!IsMiniMapHovered())
         {
-            if (g.LeftMouseClicked && g.HoveredLinkIdx != -1)
+            // With a link held, a press begins nothing but a pan (plan step
+            // W3): the held link takes every other press.
+            if (IsHoldingLink(editor))
+            {
+                if (g.AltMouseClicked && MouseInCanvas())
+                {
+                    editor.ClickInteraction.Type = ClickInteractionType.Panning;
+                }
+            }
+
+            else if (g.LeftMouseClicked && g.HoveredLinkIdx != -1)
             {
                 BeginLinkInteraction(editor, g.HoveredLinkIdx, g.HoveredPinIdx);
             }
@@ -217,9 +233,11 @@ public static unsafe partial class NodeEditor
                 BeginCanvasInteraction(editor);
             }
 
+            // Not for a held link (plan step W3): no button is down, so the
+            // mouse may leave the canvas without meaning to pan it.
             bool shouldAutoPan =
                 editor.ClickInteraction.Type == ClickInteractionType.BoxSelection ||
-                editor.ClickInteraction.Type == ClickInteractionType.LinkCreation ||
+                (editor.ClickInteraction.Type == ClickInteractionType.LinkCreation && !IsHoldingLink(editor)) ||
                 editor.ClickInteraction.Type == ClickInteractionType.Node;
             if (shouldAutoPan && !MouseInCanvas())
             {

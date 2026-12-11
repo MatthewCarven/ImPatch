@@ -274,11 +274,14 @@ public static unsafe partial class NodeEditor
         g.CanvasDrawList.PopClipRect();
 
         bool miniMapIsHovered = ImGui.IsWindowHovered();
+        g.MiniMapWindowHovered = miniMapIsHovered;
 
         ImGui.EndChild();
 
+        // With a link held too (plan step W3): the view moves and the link
+        // stays held.
         bool centerOnClick = miniMapIsHovered && ImGui.IsMouseDown(ImGuiMouseButton.Left) &&
-                             editor.ClickInteraction.Type == ClickInteractionType.None &&
+                             (editor.ClickInteraction.Type == ClickInteractionType.None || IsHoldingLink(editor)) &&
                              g.NodeIdxSubmissionOrder.Count != 0;
         if (centerOnClick)
         {

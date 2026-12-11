@@ -188,7 +188,8 @@ internal enum UIState
 }
 
 /// <summary>What a press on the canvas started (imnodes'
-/// <c>ImNodesClickInteractionType_</c>), in imnodes' order.</summary>
+/// <c>ImNodesClickInteractionType_</c>), in imnodes' order, then this
+/// library's own (<see cref="WaitForRelease"/>).</summary>
 internal enum ClickInteractionType
 {
     Node,
@@ -198,6 +199,13 @@ internal enum ClickInteractionType
     BoxSelection,
     ImGuiItem,
     None,
+
+    /// <summary>A press ended a held link (plan step W3): nothing else
+    /// happens until the left and right buttons are both up, so the press
+    /// neither selects, drags nor boxes anything, the minimap doesn't move
+    /// the view under it, and a right-button release opens no menu on what
+    /// it lies over. Not in imnodes.</summary>
+    WaitForRelease,
 }
 
 /// <summary>imnodes' <c>ImNodesLinkCreationType_</c>.</summary>

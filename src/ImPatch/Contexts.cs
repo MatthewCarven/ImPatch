@@ -22,6 +22,14 @@ internal struct LinkCreationState
     /// <c>ImOptionalIndex</c>).</summary>
     public int EndPinIdx;
     public LinkCreationType Type;
+
+    /// <summary>The link is held: begun by a click on its pin, it follows
+    /// the mouse with no button down until a press ends it
+    /// (<see cref="NodesIO.HoldLinksOnClick"/>, plan step W3; not in imnodes).
+    /// True only while the interaction is <see cref="ClickInteractionType.LinkCreation"/>,
+    /// or <see cref="ClickInteractionType.Panning"/> begun while it was
+    /// held.</summary>
+    public bool Held;
 }
 
 /// <summary>imnodes' <c>ImClickInteractionState</c>: what the current press
@@ -142,6 +150,11 @@ public sealed class NodesContext
 
     internal int DeletedLinkIdx = -1;
     internal int SnapLinkIdx = -1;
+
+    /// <summary>The minimap's window had the mouse this frame (set as the
+    /// minimap is drawn): a press there moves the view and keeps a held
+    /// link. Not in imnodes.</summary>
+    internal bool MiniMapWindowHovered;
 
     // Event helper state
     internal UIState UIState;

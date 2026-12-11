@@ -53,6 +53,12 @@ namespace CSharpSynthRack.Nodes;
 /// still shows. The defaults draw no outline, and a style left alone
 /// between the links and <see cref="EndNodeEditor"/> draws as imnodes
 /// did.</para>
+/// <para>And click-click links (plan step W3, <c>NodeEditor.HeldLink.cs</c>):
+/// with <see cref="NodesIO.HoldLinksOnClick"/> on, a click on a pin holds a
+/// link that follows the mouse with no button down, until a press makes it
+/// (<see cref="IsLinkCreated(out int, out int)"/>) or lets it go
+/// (<see cref="IsLinkDropped(bool)"/>); <see cref="IsLinkHeld"/> reports it.
+/// Off, the default, a click drops the link as in imnodes.</para>
 /// </remarks>
 public static partial class NodeEditor
 {

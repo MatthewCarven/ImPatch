@@ -283,6 +283,26 @@ public sealed class NodesIO
     /// element is dragged with the mouse outside the canvas.</summary>
     public float AutoPanningSpeed = 1000f;
 
+    /// <summary>
+    /// Click-click links (plan step W3; not in imnodes): a click on a pin, a
+    /// press and release with the mouse kept within ImGui's drag threshold,
+    /// holds a new link from it. The held link follows the mouse with no
+    /// button down, snapping to pins as a dragged one does, and the next
+    /// press ends it. A left press on a pin it snaps to makes the link
+    /// (<see cref="NodeEditor.IsLinkCreated(out int, out int)"/>); a left press
+    /// anywhere else, a right press, Escape, or its pin no longer being
+    /// submitted lets it go (<see cref="NodeEditor.IsLinkDropped(bool)"/>).
+    /// The press that ends it does nothing else. A left press in the minimap
+    /// moves the view and the pan button pans, keeping the link held; there
+    /// is no auto-panning while it is held, and no ImGui item on the canvas
+    /// takes the mouse. A link begun by detaching one (with
+    /// <see cref="LinkDetachWithModifierClick"/> or
+    /// <see cref="AttributeFlags.EnableLinkDetachWithDragClick"/>) is never
+    /// held. Off by default: a link is made only by a press, drag and release,
+    /// as in imnodes.
+    /// </summary>
+    public bool HoldLinksOnClick;
+
     /// <summary>Whether a modifier is held, as imnodes reads its
     /// <c>bool*</c>: <see cref="ModifierKey.None"/> is never held.</summary>
     internal static bool IsHeld(ModifierKey key, ImGuiIOPtr io) => key switch

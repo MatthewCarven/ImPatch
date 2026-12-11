@@ -37,11 +37,16 @@ public static partial class NodeEditor
     /// under way (a node or a link dragged, a box, a pan, an ImGui item held)
     /// counts as before, wherever the canvas's rectangle holds the mouse: a
     /// drag crosses another window without auto-panning, and a link still
-    /// drops on a pin beside or beneath one.</remarks>
+    /// drops on a pin beside or beneath one. A held link (plan step W3) is no
+    /// press under way: no button is down, so it has the mouse only where
+    /// the canvas is hovered, and a press on another window over the canvas
+    /// never reaches a pin beneath it.</remarks>
     private static bool MouseInCanvas()
     {
+        EditorContext editor = Editor;
         bool canvasHasTheMouse =
-            ImGui.IsWindowHovered() || Editor.ClickInteraction.Type != ClickInteractionType.None;
+            ImGui.IsWindowHovered() ||
+            (editor.ClickInteraction.Type != ClickInteractionType.None && !IsHoldingLink(editor));
 
         return canvasHasTheMouse && G.CanvasRectScreenSpace.Contains(ImGui.GetMousePos());
     }
@@ -376,6 +381,14 @@ public static partial class NodeEditor
     private static void ClickInteractionUpdate(EditorContext editor)
     {
         NodesContext g = G;
+        // A held link whose pin was not submitted this frame (its node was
+        // deleted, say) is let go before its slot is freed (plan step W3).
+        if (editor.ClickInteraction.LinkCreation.Held &&
+            !editor.Pins.InUse[editor.ClickInteraction.LinkCreation.StartPinIdx])
+        {
+            LetGoOfHeldLink(editor, waitForRelease: false);
+        }
+
         switch (editor.ClickInteraction.Type)
         {
             case ClickInteractionType.BoxSelection:
@@ -468,22 +481,12 @@ public static partial class NodeEditor
                     BeginLinkDetach(editor, g.SnapLinkIdx, editor.ClickInteraction.LinkCreation.EndPinIdx);
                 }
 
-                Vector2 startPos = GetScreenSpacePinCoordinates(editor, startPin);
                 // If we are within the hover radius of a receiving pin, snap the link
                 // endpoint to it
                 Vector2 endPos = shouldSnap
                     ? GetScreenSpacePinCoordinates(editor, editor.Pins.Pool[g.HoveredPinIdx])
                     : g.MousePos;
-
-                CubicBezier cubicBezier = GetCubicBezier(startPos, endPos, startPin.Type, g.Style.LinkLineSegmentsPerLength);
-                // The link being made in the style as it is now, when the
-                // editor ends, outline included.
-                DrawLinkCurve(
-                    cubicBezier,
-                    g.Style.Colors[(int)NodesCol.Link],
-                    g.Style.LinkThickness,
-                    g.Style.Colors[(int)NodesCol.LinkOutline],
-                    g.Style.LinkOutlineThickness);
+                DrawLinkBeingMade(editor, startPin, endPos);
 
                 bool linkCreationOnSnap =
                     g.HoveredPinIdx != -1 &&
@@ -492,6 +495,13 @@ public static partial class NodeEditor
                 if (!shouldSnap)
                 {
                     editor.ClickInteraction.LinkCreation.EndPinIdx = -1;
+                }
+
+                // A held link is made by a press, not a release (plan step W3).
+                if (editor.ClickInteraction.LinkCreation.Held)
+                {
+                    UpdateHeldLink(editor, shouldSnap && maybeDuplicateLinkIdx == -1);
+                    break;
                 }
 
                 bool createLink = shouldSnap && (g.LeftMouseReleased || linkCreationOnSnap);
@@ -512,6 +522,14 @@ public static partial class NodeEditor
 
                 if (g.LeftMouseReleased)
                 {
+                    // A click on the pin, not a drag: the link is held
+                    // (plan step W3).
+                    if (!createLink && ShouldHoldLink(editor))
+                    {
+                        editor.ClickInteraction.LinkCreation.Held = true;
+                        break;
+                    }
+
                     editor.ClickInteraction.Type = ClickInteractionType.None;
                     if (!createLink)
                     {
@@ -530,7 +548,16 @@ public static partial class NodeEditor
                 }
                 else
                 {
-                    editor.ClickInteraction.Type = ClickInteractionType.None;
+                    // Back to the held link, if the pan began while one was
+                    // held (plan step W3).
+                    editor.ClickInteraction.Type = editor.ClickInteraction.LinkCreation.Held
+                        ? ClickInteractionType.LinkCreation
+                        : ClickInteractionType.None;
+                }
+
+                if (editor.ClickInteraction.LinkCreation.Held)
+                {
+                    DrawLinkBeingMade(editor, editor.Pins.Pool[editor.ClickInteraction.LinkCreation.StartPinIdx], g.MousePos);
                 }
             }
             break;
@@ -545,6 +572,14 @@ public static partial class NodeEditor
             break;
             case ClickInteractionType.None:
                 break;
+            case ClickInteractionType.WaitForRelease:
+            {
+                if (!ImGui.IsMouseDown(ImGuiMouseButton.Left) && !ImGui.IsMouseDown(ImGuiMouseButton.Right))
+                {
+                    editor.ClickInteraction.Type = ClickInteractionType.None;
+                }
+            }
+            break;
             default:
                 Check.Assert(false, "Unreachable code!");
                 break;
