@@ -121,6 +121,22 @@ public sealed class NodeEditorJunctionTests
         Assert.True(bench.SpreadAcross(TrunkColour, dot, way, 9f) < 3f, "a dot with no branch");
     }
 
+    /// <summary>Links submitted input first (as imnodes allows) hang and
+    /// hold branches as those submitted output first do: a junction goes by
+    /// the output, whichever end it is.</summary>
+    [Fact]
+    public void ALinkSubmittedInputFirstHangsAsOne()
+    {
+        using var bench = new Bench { Capture = true };
+        Cable trunk = new() { Id = 1, Start = In(3), End = Out(1), Colour = TrunkColour };
+        trunk.Points.Add(bench.Middle(Out(1), In(3)));
+        bench.Cables.Add(trunk);
+        bench.Cables.Add(new Cable { Id = 2, Start = In(2), End = Out(1), Colour = BranchColour, Junction = new LinkJunction(1, 0) });
+        bench.Settle();
+        Assert.True(bench.Hangs(2));
+        Assert.True(bench.NearestDrawn(BranchColour, bench.OutPin(1)) > 30f, "the branch still reaches its output pin");
+    }
+
     /// <summary>Two branches on one point draw one dot, not one each: the
     /// trunk's colour has as many vertices there as with one.</summary>
     [Fact]
