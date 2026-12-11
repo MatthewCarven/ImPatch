@@ -59,6 +59,15 @@ namespace CSharpSynthRack.Nodes;
 /// (<see cref="IsLinkCreated(out int, out int)"/>) or lets it go
 /// (<see cref="IsLinkDropped(bool)"/>); <see cref="IsLinkHeld"/> reports it.
 /// Off, the default, a click drops the link as in imnodes.</para>
+/// <para>And bend points (plan step W4, <c>NodeEditor.LinkPoints.cs</c>):
+/// <see cref="Link(int, int, int, ReadOnlySpan{Vector2})"/> takes a link's
+/// points, and the curve, its hover, box selection and minimap pass through
+/// them. With <see cref="NodesIO.EditableLinkPoints"/> on, the user adds,
+/// drags and removes points, and a node drag carries the points of links
+/// whose two nodes it moves; the library reports each edit
+/// (<see cref="GetLinkPointEdits"/>) for the app to make, as it reports a
+/// node's new position. A link with no points draws and behaves as in
+/// imnodes.</para>
 /// </remarks>
 public static partial class NodeEditor
 {

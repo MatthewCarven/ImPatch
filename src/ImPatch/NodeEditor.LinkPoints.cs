@@ -376,10 +376,12 @@ public static partial class NodeEditor
 
     /// <summary>
     /// A bend point being dragged: it moves as far as the mouse has since the
-    /// press (snapped to the grid where nodes are), reported each frame it
-    /// moves, until the button is up. After the press's own frame the point
-    /// must still be there (its link submitted, with that many points): if
-    /// the app took it away, the drag ends and the press does nothing more.
+    /// press, reported each frame it moves, until the button is up. With grid
+    /// snapping on it snaps to the grid, and, as a node does, only once the
+    /// mouse has moved a little from the press, so a press alone never moves
+    /// it. After the press's own frame the point must still be there (its
+    /// link submitted, with that many points): if the app took it away, the
+    /// drag ends and the press does nothing more.
     /// </summary>
     private static void UpdateLinkPointDrag(EditorContext editor)
     {
@@ -392,7 +394,11 @@ public static partial class NodeEditor
             return;
         }
 
-        Vector2 position = SnapOriginToGrid(drag.StartPosition + (ScreenSpaceToGridSpace(editor, g.MousePos) - drag.StartMouse));
+        bool shouldMove = (g.Style.Flags & NodesStyleFlags.GridSnapping) == 0 ||
+            ImGui.GetIO().MouseDragMaxDistanceSqr[0] > 5.0;
+        Vector2 position = shouldMove
+            ? SnapOriginToGrid(drag.StartPosition + (ScreenSpaceToGridSpace(editor, g.MousePos) - drag.StartMouse))
+            : drag.Position;
         if (position != drag.Position)
         {
             drag.Position = position;
