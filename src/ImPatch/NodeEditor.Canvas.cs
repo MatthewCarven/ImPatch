@@ -42,6 +42,8 @@ public static unsafe partial class NodeEditor
         g.DeletedLinkIdx = -1;
         g.SnapLinkIdx = -1;
         g.MiniMapWindowHovered = false;
+        g.HoveredLinkPointIdx = -1;
+        g.LinkPointEdits.Clear();
 
         g.NodeIndicesOverlappingWithMouse.Clear();
 
@@ -50,6 +52,7 @@ public static unsafe partial class NodeEditor
         ImGuiIOPtr io = ImGui.GetIO();
         g.MousePos = io.MousePos;
         g.LeftMouseClicked = ImGui.IsMouseClicked(ImGuiMouseButton.Left);
+        g.LeftMouseDoubleClicked = ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left);
         g.LeftMouseReleased = ImGui.IsMouseReleased(ImGuiMouseButton.Left);
         g.LeftMouseDragging = ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0.0f);
         g.AltMouseClicked =
@@ -160,7 +163,17 @@ public static unsafe partial class NodeEditor
             // dragging, we need to have both a link and pin hovered.
             if (g.HoveredNodeIdx == -1)
             {
-                g.HoveredLinkIdx = ResolveHoveredLink(editor.Links, editor.Pins);
+                // A bend point takes the mouse before any link's curve, but
+                // not from a pin (plan step W4).
+                if (g.HoveredPinIdx == -1)
+                {
+                    g.HoveredLinkIdx = ResolveHoveredLinkPoint(editor, out g.HoveredLinkPointIdx);
+                }
+
+                if (g.HoveredLinkIdx == -1)
+                {
+                    g.HoveredLinkIdx = ResolveHoveredLink(editor.Links, editor.Pins);
+                }
             }
         }
 
@@ -234,11 +247,13 @@ public static unsafe partial class NodeEditor
             }
 
             // Not for a held link (plan step W3): no button is down, so the
-            // mouse may leave the canvas without meaning to pan it.
+            // mouse may leave the canvas without meaning to pan it. A bend
+            // point dragged pans, as a node does (plan step W4).
             bool shouldAutoPan =
                 editor.ClickInteraction.Type == ClickInteractionType.BoxSelection ||
                 (editor.ClickInteraction.Type == ClickInteractionType.LinkCreation && !IsHoldingLink(editor)) ||
-                editor.ClickInteraction.Type == ClickInteractionType.Node;
+                editor.ClickInteraction.Type == ClickInteractionType.Node ||
+                editor.ClickInteraction.Type == ClickInteractionType.LinkPoint;
             if (shouldAutoPan && !MouseInCanvas())
             {
                 Vector2 mouse = ImGui.GetMousePos();
@@ -501,7 +516,31 @@ public static unsafe partial class NodeEditor
     /// three times for one outline in every state). imnodes read the
     /// thickness when the editor ended, for every link at once, and had no
     /// outline.</remarks>
-    public static void Link(int id, int startAttributeId, int endAttributeId)
+    public static void Link(int id, int startAttributeId, int endAttributeId) =>
+        Link(id, startAttributeId, endAttributeId, ReadOnlySpan<Vector2>.Empty);
+
+    /// <summary>
+    /// Submits a link that bends through <paramref name="points"/>, as
+    /// <see cref="Link(int, int, int)"/> otherwise: its curve passes through
+    /// each point, smoothly, leaving and reaching its pins level, and is
+    /// hovered and box-selected piece by piece (plan step W4; not in imnodes).
+    /// </summary>
+    /// <param name="id">The link's id.</param>
+    /// <param name="startAttributeId">One pin's attribute.</param>
+    /// <param name="endAttributeId">The other pin's attribute.</param>
+    /// <param name="points">The bend points, in grid space (the space of
+    /// <see cref="SetNodeGridSpacePos"/>), listed from the link's
+    /// <em>output</em> end to its input end, whichever attribute is passed
+    /// first. Copied, so the caller's buffer may change after the call; a
+    /// warm frame copies without allocating. With
+    /// <see cref="NodesIO.EditableLinkPoints"/> on, the user's edits to them
+    /// come back from <see cref="GetLinkPointEdits"/>, for the app to make
+    /// and pass from the next frame.</param>
+    /// <remarks>The points count towards the content the minimap shows, as
+    /// the nodes do, so a link bent out beyond them still shows there. With
+    /// no points this is <see cref="Link(int, int, int)"/>, which draws and
+    /// hit-tests as imnodes.</remarks>
+    public static void Link(int id, int startAttributeId, int endAttributeId, ReadOnlySpan<Vector2> points)
     {
         NodesContext g = G;
         Check.Assert(g.CurrentScope == Scope.Editor, "Link outside BeginNodeEditor (or inside a node)");
@@ -519,6 +558,14 @@ public static unsafe partial class NodeEditor
         link.ColorStyle.OutlineSelected = g.Style.Colors[(int)NodesCol.LinkOutlineSelected];
         link.LayoutStyle.Thickness = g.Style.LinkThickness;
         link.LayoutStyle.OutlineThickness = g.Style.LinkOutlineThickness;
+
+        // The bend points (plan step W4), copied for this frame.
+        link.Points.Clear();
+        link.Points.AddRange(points);
+        for (int i = 0; i < points.Length; ++i)
+        {
+            editor.GridContentBounds.Add(points[i]);
+        }
 
         // Check if this link was created by the current link event
         ref LinkCreationState creation = ref editor.ClickInteraction.LinkCreation;

@@ -299,7 +299,8 @@ public static partial class NodeEditor
         // which had no outline), so it can suit each state's colour.
         uint linkColor = link.ColorStyle.Base;
         uint outlineColor = link.ColorStyle.Outline;
-        if (editor.SelectedLinkIndices.Contains(linkIdx))
+        bool linkSelected = editor.SelectedLinkIndices.Contains(linkIdx);
+        if (linkSelected)
         {
             linkColor = link.ColorStyle.Selected;
             outlineColor = link.ColorStyle.OutlineSelected;
@@ -308,6 +309,13 @@ public static partial class NodeEditor
         {
             linkColor = link.ColorStyle.Hovered;
             outlineColor = link.ColorStyle.OutlineHovered;
+        }
+
+        // A link with bend points (plan step W4) bends through them.
+        if (link.Points.Count != 0)
+        {
+            DrawLinkWithPoints(editor, linkIdx, startPin, endPin, linkHovered, linkSelected, linkColor, outlineColor);
+            return;
         }
 
         DrawLinkCurve(

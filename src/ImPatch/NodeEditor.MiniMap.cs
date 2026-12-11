@@ -194,6 +194,23 @@ public static unsafe partial class NodeEditor
         uint linkColor = g.Style.Colors[
             editor.SelectedLinkIndices.Contains(linkIdx) ? (int)NodesCol.MiniMapLinkSelected : (int)NodesCol.MiniMapLink];
 
+        // A link with bend points bends through them here too, scaled down;
+        // the points themselves are not drawn (plan step W4).
+        if (link.Points.Count != 0)
+        {
+            Span<Vector2> knots = LinkKnots(editor, startPin.Pos, endPin.Pos, startPin.Type, link.Points);
+            for (int i = 0; i < knots.Length; ++i)
+            {
+                knots[i] = ScreenSpaceToMiniMapSpace(editor, knots[i]);
+            }
+            StrokeLinkPath(
+                knots,
+                linkColor,
+                link.LayoutStyle.Thickness * editor.MiniMapScaling,
+                g.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling);
+            return;
+        }
+
         // The link's own thickness, scaled (imnodes scaled the style's, read
         // here, for every link). No outline: the minimap draws every link in
         // one colour, at a fraction of a pixel's outline.

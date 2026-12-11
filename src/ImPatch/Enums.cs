@@ -91,6 +91,14 @@ public enum NodesStyleVar
     /// link at <see cref="NodeEditor.Link"/>. Zero, the default, draws no
     /// outline. Not in imnodes.</summary>
     LinkOutlineThickness,
+
+    /// <summary>The radius a link's bend points are drawn at, in screen
+    /// pixels (plan step W4). Not in imnodes.</summary>
+    LinkPointRadius,
+
+    /// <summary>How near the mouse must be to a link's bend point to hover
+    /// it, in screen pixels (plan step W4). Not in imnodes.</summary>
+    LinkPointHoverRadius,
     Count,
 }
 
@@ -189,7 +197,7 @@ internal enum UIState
 
 /// <summary>What a press on the canvas started (imnodes'
 /// <c>ImNodesClickInteractionType_</c>), in imnodes' order, then this
-/// library's own (<see cref="WaitForRelease"/>).</summary>
+/// library's own (<see cref="WaitForRelease"/>, <see cref="LinkPoint"/>).</summary>
 internal enum ClickInteractionType
 {
     Node,
@@ -206,7 +214,43 @@ internal enum ClickInteractionType
     /// the view under it, and a right-button release opens no menu on what
     /// it lies over. Not in imnodes.</summary>
     WaitForRelease,
+
+    /// <summary>A link's bend point is being dragged (plan step W4,
+    /// <see cref="NodesIO.EditableLinkPoints"/>). Not in imnodes.</summary>
+    LinkPoint,
 }
+
+/// <summary>What happened to a link's bend point (plan step W4; not in
+/// imnodes): see <see cref="LinkPointEdit"/>.</summary>
+public enum LinkPointEditKind
+{
+    /// <summary>A point was added, by a double-click on the link.</summary>
+    Added,
+
+    /// <summary>A point moved: dragged, or carried with both of the link's
+    /// nodes as they were dragged.</summary>
+    Moved,
+
+    /// <summary>A point was removed, by a double-click on it.</summary>
+    Removed,
+}
+
+/// <summary>
+/// An edit to a link's bend points that the app makes to its own copy (plan
+/// step W4; not in imnodes): the library keeps no points of its own, and
+/// draws next frame what the app then passes to <see cref="NodeEditor.Link(int, int, int, System.ReadOnlySpan{System.Numerics.Vector2})"/>.
+/// Read with <see cref="NodeEditor.GetLinkPointEdits"/> after
+/// <see cref="NodeEditor.EndNodeEditor"/>, and apply in order.
+/// </summary>
+/// <param name="Kind">Added, moved or removed.</param>
+/// <param name="LinkId">The link's id, as passed to <c>Link</c>.</param>
+/// <param name="Index">The point's index, counted from the link's output
+/// end: where an added point goes (the points from there on move up one),
+/// which point moved, or which went.</param>
+/// <param name="Position">Where the point now is, in grid space (the space of
+/// <see cref="NodeEditor.SetNodeGridSpacePos"/>); for a removed point, where
+/// it was.</param>
+public readonly record struct LinkPointEdit(LinkPointEditKind Kind, int LinkId, int Index, System.Numerics.Vector2 Position);
 
 /// <summary>imnodes' <c>ImNodesLinkCreationType_</c>.</summary>
 internal enum LinkCreationType

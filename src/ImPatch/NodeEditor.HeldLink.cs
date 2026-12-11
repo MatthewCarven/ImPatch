@@ -149,11 +149,24 @@ public static unsafe partial class NodeEditor
 
     /// <summary>The link being made (dragged or held), from its pin to
     /// <paramref name="endPos"/>, in the style as it is when the editor ends,
-    /// outline included.</summary>
+    /// outline included; through the bend points of the link it was detached
+    /// from, if any (plan step W4).</summary>
     private static void DrawLinkBeingMade(EditorContext editor, PinData startPin, Vector2 endPos)
     {
         NodesContext g = G;
         Vector2 startPos = GetScreenSpacePinCoordinates(editor, startPin);
+        if (editor.LinkCreationPoints.Count != 0)
+        {
+            DrawLinkPath(
+                LinkKnots(editor, startPos, endPos, startPin.Type, editor.LinkCreationPoints),
+                g.Style.Colors[(int)NodesCol.Link],
+                g.Style.LinkThickness,
+                g.Style.Colors[(int)NodesCol.LinkOutline],
+                g.Style.LinkOutlineThickness,
+                g.Style.LinkLineSegmentsPerLength);
+            return;
+        }
+
         CubicBezier cubicBezier = GetCubicBezier(startPos, endPos, startPin.Type, g.Style.LinkLineSegmentsPerLength);
         DrawLinkCurve(
             cubicBezier,

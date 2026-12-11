@@ -4,6 +4,7 @@
 // beside this file.
 
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Hexa.NET.ImGui;
 
 namespace CSharpSynthRack.Nodes;
@@ -133,10 +134,15 @@ public static partial class NodeEditor
         state.LinkCreation.StartPinIdx =
             detachPinIdx == link.StartPinIdx ? link.EndPinIdx : link.StartPinIdx;
         G.DeletedLinkIdx = linkIdx;
+
+        // The dragged link keeps the detached link's bend points (plan step W4).
+        editor.LinkCreationPoints.Clear();
+        editor.LinkCreationPoints.AddRange(CollectionsMarshal.AsSpan(link.Points));
     }
 
     private static void BeginLinkCreation(EditorContext editor, int hoveredPinIdx)
     {
+        editor.LinkCreationPoints.Clear();
         editor.ClickInteraction.Type = ClickInteractionType.LinkCreation;
         editor.ClickInteraction.LinkCreation.StartPinIdx = hoveredPinIdx;
         editor.ClickInteraction.LinkCreation.EndPinIdx = -1;
@@ -186,6 +192,16 @@ public static partial class NodeEditor
                 {
                     BeginLinkCreation(editor, pinIdx);
                 }
+            }
+            // Bend points (plan step W4): a press on one drags it, and the
+            // second press of a double-click on the link adds one.
+            else if (g.HoveredLinkPointIdx != -1)
+            {
+                BeginLinkPointInteraction(editor, linkIdx, g.HoveredLinkPointIdx);
+            }
+            else if (g.Io.EditableLinkPoints && g.LeftMouseDoubleClicked)
+            {
+                AddLinkPointAtMouse(editor, linkIdx);
             }
             else
             {
@@ -274,8 +290,11 @@ public static partial class NodeEditor
                 Vector2 start = GetScreenSpacePinCoordinates(nodeStartRect, pinStart.AttributeRect, pinStart.Type);
                 Vector2 end = GetScreenSpacePinCoordinates(nodeEndRect, pinEnd.AttributeRect, pinEnd.Type);
 
-                // Test
-                if (RectangleOverlapsLink(boxRect, start, end, pinStart.Type))
+                // Test (a link with bend points piece by piece: plan step W4)
+                bool overlaps = link.Points.Count != 0
+                    ? RectangleOverlapsLinkPath(boxRect, LinkKnots(editor, start, end, pinStart.Type, link.Points))
+                    : RectangleOverlapsLink(boxRect, start, end, pinStart.Type);
+                if (overlaps)
                 {
                     editor.SelectedLinkIndices.Add(linkIdx);
                 }
@@ -304,8 +323,17 @@ public static partial class NodeEditor
                 NodeData node = editor.Nodes.Pool[nodeIdx];
                 if (node.Draggable && shouldTranslate)
                 {
-                    node.Origin = origin + nodeRel + editor.AutoPanningDelta;
+                    Vector2 newOrigin = origin + nodeRel + editor.AutoPanningDelta;
+                    node.TranslatedBy = newOrigin - node.Origin;
+                    node.Origin = newOrigin;
                 }
+            }
+
+            // The bend points of links between moved nodes go with them
+            // (plan step W4).
+            if (shouldTranslate && g.Io.EditableLinkPoints)
+            {
+                TranslateLinkPointsWithNodes(editor);
             }
         }
     }
@@ -456,6 +484,9 @@ public static partial class NodeEditor
                 }
             }
             break;
+            case ClickInteractionType.LinkPoint:
+                UpdateLinkPointDrag(editor);
+                break;
             case ClickInteractionType.LinkCreation:
             {
                 PinData startPin = editor.Pins.Pool[editor.ClickInteraction.LinkCreation.StartPinIdx];
@@ -731,6 +762,19 @@ public static partial class NodeEditor
                 if (g.HoveredPinIdx == link.StartPinIdx || g.HoveredPinIdx == link.EndPinIdx)
                 {
                     return idx;
+                }
+                continue;
+            }
+
+            // A link with bend points is tested piece by piece (plan step W4).
+            if (link.Points.Count != 0)
+            {
+                float pathDistance = GetDistanceToLinkPath(
+                    LinkKnots(Editor, startPin.Pos, endPin.Pos, startPin.Type, link.Points), g.MousePos);
+                if (pathDistance < g.Style.LinkHoverDistance && pathDistance < smallestDistance)
+                {
+                    smallestDistance = pathDistance;
+                    linkIdxWithSmallestDistance = idx;
                 }
                 continue;
             }

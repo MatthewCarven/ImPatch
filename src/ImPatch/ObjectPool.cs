@@ -55,9 +55,16 @@ internal sealed class NodeData : PoolObject
     public readonly List<int> PinIndices = [];
     public bool Draggable;
 
+    /// <summary>How far a node drag moved the node this frame, set as it
+    /// moves (meaningful only for a selected, draggable node in a frame that
+    /// drags), so the bend points of a link between two moved nodes move
+    /// with them (plan step W4; not in imnodes).</summary>
+    public Vector2 TranslatedBy;
+
     public override void Construct(int id)
     {
         Id = id;
+        TranslatedBy = default;
         Origin = default;
         TitleBarContentRect = default;
         Rect = default;
@@ -118,12 +125,19 @@ internal struct LinkLayoutStyle
     public float Thickness, OutlineThickness;
 }
 
-/// <summary>imnodes' <c>ImLinkData</c>, with the link's widths.</summary>
+/// <summary>imnodes' <c>ImLinkData</c>, with the link's widths and bend
+/// points.</summary>
 internal sealed class LinkData : PoolObject
 {
     public int StartPinIdx, EndPinIdx;
     public LinkColorStyle ColorStyle;
     public LinkLayoutStyle LayoutStyle;
+
+    /// <summary>The link's bend points this frame, in grid space, from its
+    /// output end to its input end: the app's, copied at <c>Link</c> (plan
+    /// step W4; not in imnodes). The list keeps its capacity from frame to
+    /// frame, so a warm frame copies them without allocating.</summary>
+    public readonly List<Vector2> Points = [];
 
     public override void Construct(int id)
     {
@@ -132,6 +146,7 @@ internal sealed class LinkData : PoolObject
         EndPinIdx = 0;
         ColorStyle = default;
         LayoutStyle = default;
+        Points.Clear();
     }
 }
 

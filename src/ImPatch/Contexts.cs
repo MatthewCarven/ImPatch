@@ -32,12 +32,36 @@ internal struct LinkCreationState
     public bool Held;
 }
 
+/// <summary>The bend point being dragged (plan step W4; not in
+/// imnodes).</summary>
+internal struct LinkPointDragState
+{
+    /// <summary>The link's slot.</summary>
+    public int LinkIdx;
+
+    /// <summary>The point's index, from the link's output end.</summary>
+    public int PointIdx;
+
+    /// <summary>Where the point is, as last reported, in grid space.</summary>
+    public Vector2 Position;
+
+    /// <summary>Where the point and the mouse were at the press, in grid
+    /// space: the point moves as far as the mouse has since, so it keeps its
+    /// place under the mouse, and a mouse that hasn't moved moves it by
+    /// exactly nothing.</summary>
+    public Vector2 StartPosition, StartMouse;
+}
+
 /// <summary>imnodes' <c>ImClickInteractionState</c>: what the current press
 /// is doing.</summary>
 internal struct ClickInteractionState
 {
     public ClickInteractionType Type;
     public LinkCreationState LinkCreation;
+
+    /// <summary>The bend point being dragged, while <see cref="Type"/> is
+    /// <see cref="ClickInteractionType.LinkPoint"/>.</summary>
+    public LinkPointDragState LinkPoint;
 
     /// <summary>The box selector, in grid space.</summary>
     public Rect BoxSelectorRect;
@@ -91,6 +115,12 @@ public sealed class EditorContext
     internal Vector2 PrimaryNodeOffset;
 
     internal ClickInteractionState ClickInteraction = ClickInteractionState.Initial;
+
+    /// <summary>The bend points of a link detached from a pin, in grid space
+    /// from its output end, so the link being dragged from its other end
+    /// still passes through them; empty for a link begun from a pin (plan
+    /// step W4; not in imnodes).</summary>
+    internal readonly List<Vector2> LinkCreationPoints = [];
 
     // Mini-map state set by MiniMap()
     internal bool MiniMapEnabled;
@@ -148,8 +178,22 @@ public sealed class NodesContext
     internal int HoveredLinkIdx = -1;
     internal int HoveredPinIdx = -1;
 
+    /// <summary>The hovered link's bend point under the mouse, or -1 (plan
+    /// step W4; not in imnodes).</summary>
+    internal int HoveredLinkPointIdx = -1;
+
     internal int DeletedLinkIdx = -1;
     internal int SnapLinkIdx = -1;
+
+    /// <summary>This frame's edits to links' bend points, in the order they
+    /// were made (plan step W4; not in imnodes). Emptied at
+    /// <c>BeginNodeEditor</c>; keeps its capacity.</summary>
+    internal readonly List<LinkPointEdit> LinkPointEdits = [];
+
+    /// <summary>A link's knots (its output pin, its bend points, its input
+    /// pin) in screen or minimap space, filled for one link at a time to
+    /// build its curve (plan step W4). Keeps its capacity.</summary>
+    internal readonly List<Vector2> KnotScratch = [];
 
     /// <summary>The minimap's window had the mouse this frame (set as the
     /// minimap is drawn): a press there moves the view and keeps a held
@@ -166,6 +210,11 @@ public sealed class NodesContext
     internal Vector2 MousePos;
 
     internal bool LeftMouseClicked;
+
+    /// <summary>The left press is the second of a double-click (ImGui's
+    /// rule: within <c>MouseDoubleClickTime</c> and
+    /// <c>MouseDoubleClickMaxDist</c> of the first). Not in imnodes.</summary>
+    internal bool LeftMouseDoubleClicked;
     internal bool LeftMouseReleased;
     internal bool AltMouseClicked;
     internal bool LeftMouseDragging;

@@ -39,6 +39,18 @@ public sealed class NodesStyle
     /// imnodes. Not in imnodes.</summary>
     public float LinkOutlineThickness;
 
+    /// <summary>The radius a link's bend points are drawn at, in screen
+    /// pixels whatever the zoom, as pins are; the one under the mouse or
+    /// being dragged is drawn half as large again. They show only with
+    /// <see cref="NodesIO.EditableLinkPoints"/> on, while their link is
+    /// hovered or selected (plan step W4). Not in imnodes.</summary>
+    public float LinkPointRadius = 4f;
+
+    /// <summary>How near the mouse must be to a link's bend point to hover it
+    /// (screen pixels). A hovered point takes the press before its link
+    /// does (plan step W4). Not in imnodes.</summary>
+    public float LinkPointHoverRadius = 8f;
+
     /// <summary>The radius of <see cref="PinShape.Circle"/> and <see cref="PinShape.CircleFilled"/>.</summary>
     public float PinCircleRadius = 4f;
 
@@ -89,6 +101,8 @@ public sealed class NodesStyle
             case NodesStyleVar.PinHoverRadius: return ref PinHoverRadius;
             case NodesStyleVar.PinOffset: return ref PinOffset;
             case NodesStyleVar.LinkOutlineThickness: return ref LinkOutlineThickness;
+            case NodesStyleVar.LinkPointRadius: return ref LinkPointRadius;
+            case NodesStyleVar.LinkPointHoverRadius: return ref LinkPointHoverRadius;
             default:
                 found = false;
                 return ref GridSpacing;
@@ -302,6 +316,22 @@ public sealed class NodesIO
     /// as in imnodes.
     /// </summary>
     public bool HoldLinksOnClick;
+
+    /// <summary>
+    /// Editable bend points (plan step W4; not in imnodes). A link's points
+    /// are the app's, passed to <see cref="NodeEditor.Link(int, int, int, System.ReadOnlySpan{System.Numerics.Vector2})"/>
+    /// each frame; the link's curve passes through them whether this is on
+    /// or off. On, the user edits them, and the library reports each edit
+    /// for the app to make (<see cref="NodeEditor.GetLinkPointEdits"/>): a
+    /// double-click on a link adds a point where the curve passes nearest
+    /// the mouse, held by the press for a drag; a press on a point selects
+    /// the link and drags the point; a double-click on a point removes it;
+    /// and a node drag carries the points of every link whose two nodes it
+    /// moves. The points show while their link is hovered or selected. Off,
+    /// the default, nothing edits them or shows them, and a double-click on
+    /// a link selects it, as in imnodes.
+    /// </summary>
+    public bool EditableLinkPoints;
 
     /// <summary>Whether a modifier is held, as imnodes reads its
     /// <c>bool*</c>: <see cref="ModifierKey.None"/> is never held.</summary>
