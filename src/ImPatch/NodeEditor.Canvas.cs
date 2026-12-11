@@ -43,6 +43,7 @@ public static unsafe partial class NodeEditor
         g.SnapLinkIdx = -1;
         g.MiniMapWindowHovered = false;
         g.HoveredLinkPointIdx = -1;
+        g.HoveredLooseEnd = false;
         g.LinkPointEdits.Clear();
 
         g.NodeIndicesOverlappingWithMouse.Clear();
@@ -550,22 +551,7 @@ public static unsafe partial class NodeEditor
         link.Id = id;
         link.StartPinIdx = ObjectPools.FindOrCreateIndex(editor.Pins, startAttributeId);
         link.EndPinIdx = ObjectPools.FindOrCreateIndex(editor.Pins, endAttributeId);
-        link.ColorStyle.Base = g.Style.Colors[(int)NodesCol.Link];
-        link.ColorStyle.Hovered = g.Style.Colors[(int)NodesCol.LinkHovered];
-        link.ColorStyle.Selected = g.Style.Colors[(int)NodesCol.LinkSelected];
-        link.ColorStyle.Outline = g.Style.Colors[(int)NodesCol.LinkOutline];
-        link.ColorStyle.OutlineHovered = g.Style.Colors[(int)NodesCol.LinkOutlineHovered];
-        link.ColorStyle.OutlineSelected = g.Style.Colors[(int)NodesCol.LinkOutlineSelected];
-        link.LayoutStyle.Thickness = g.Style.LinkThickness;
-        link.LayoutStyle.OutlineThickness = g.Style.LinkOutlineThickness;
-
-        // The bend points (plan step W4), copied for this frame.
-        link.Points.Clear();
-        link.Points.AddRange(points);
-        for (int i = 0; i < points.Length; ++i)
-        {
-            editor.GridContentBounds.Add(points[i]);
-        }
+        TakeLinkStyleAndPoints(editor, link, points);
 
         // Check if this link was created by the current link event
         ref LinkCreationState creation = ref editor.ClickInteraction.LinkCreation;
@@ -577,6 +563,29 @@ public static unsafe partial class NodeEditor
              creation.EndPinIdx == link.StartPinIdx))
         {
             g.SnapLinkIdx = ObjectPools.FindOrCreateIndex(editor.Links, id);
+        }
+    }
+
+    /// <summary>A link's look from the style as it stands now, and its bend
+    /// points (plan step W4) copied for this frame, which count towards the
+    /// content the minimap shows.</summary>
+    private static void TakeLinkStyleAndPoints(EditorContext editor, LinkData link, ReadOnlySpan<Vector2> points)
+    {
+        NodesContext g = G;
+        link.ColorStyle.Base = g.Style.Colors[(int)NodesCol.Link];
+        link.ColorStyle.Hovered = g.Style.Colors[(int)NodesCol.LinkHovered];
+        link.ColorStyle.Selected = g.Style.Colors[(int)NodesCol.LinkSelected];
+        link.ColorStyle.Outline = g.Style.Colors[(int)NodesCol.LinkOutline];
+        link.ColorStyle.OutlineHovered = g.Style.Colors[(int)NodesCol.LinkOutlineHovered];
+        link.ColorStyle.OutlineSelected = g.Style.Colors[(int)NodesCol.LinkOutlineSelected];
+        link.LayoutStyle.Thickness = g.Style.LinkThickness;
+        link.LayoutStyle.OutlineThickness = g.Style.LinkOutlineThickness;
+
+        link.Points.Clear();
+        link.Points.AddRange(points);
+        for (int i = 0; i < points.Length; ++i)
+        {
+            editor.GridContentBounds.Add(points[i]);
         }
     }
 }

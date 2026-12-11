@@ -172,14 +172,6 @@ public static unsafe partial class NodeEditor
     {
         NodesContext g = G;
         LinkData link = editor.Links.Pool[linkIdx];
-        PinData startPin = editor.Pins.Pool[link.StartPinIdx];
-        PinData endPin = editor.Pins.Pool[link.EndPinIdx];
-
-        CubicBezier cubicBezier = GetCubicBezier(
-            ScreenSpaceToMiniMapSpace(editor, startPin.Pos),
-            ScreenSpaceToMiniMapSpace(editor, endPin.Pos),
-            startPin.Type,
-            g.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling);
 
         // It's possible for a link to be deleted in begin_link_interaction. A user
         // may detach a link, resulting in the link wire snapping to the mouse
@@ -193,6 +185,16 @@ public static unsafe partial class NodeEditor
 
         uint linkColor = g.Style.Colors[
             editor.SelectedLinkIndices.Contains(linkIdx) ? (int)NodesCol.MiniMapLinkSelected : (int)NodesCol.MiniMapLink];
+
+        // A loose link (plan step W5): its curve, without the plug.
+        if (link.EndPinIdx == -1)
+        {
+            MiniMapDrawLooseLink(editor, link, linkColor);
+            return;
+        }
+
+        PinData startPin = editor.Pins.Pool[link.StartPinIdx];
+        PinData endPin = editor.Pins.Pool[link.EndPinIdx];
 
         // A link with bend points bends through them here too, scaled down;
         // the points themselves are not drawn (plan step W4).
@@ -210,6 +212,12 @@ public static unsafe partial class NodeEditor
                 g.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling);
             return;
         }
+
+        CubicBezier cubicBezier = GetCubicBezier(
+            ScreenSpaceToMiniMapSpace(editor, startPin.Pos),
+            ScreenSpaceToMiniMapSpace(editor, endPin.Pos),
+            startPin.Type,
+            g.Style.LinkLineSegmentsPerLength / editor.MiniMapScaling);
 
         // The link's own thickness, scaled (imnodes scaled the style's, read
         // here, for every link). No outline: the minimap draws every link in

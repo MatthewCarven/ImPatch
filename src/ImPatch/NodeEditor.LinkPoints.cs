@@ -241,7 +241,16 @@ public static partial class NodeEditor
         LinkData link = editor.Links.Pool[linkIdx];
         Span<Vector2> knots = LinkKnots(editor, startPin.Pos, endPin.Pos, startPin.Type, link.Points);
         DrawLinkPath(knots, color, link.LayoutStyle.Thickness, outlineColor, link.LayoutStyle.OutlineThickness, g.Style.LinkLineSegmentsPerLength);
+        DrawLinkPointsWhileShown(editor, linkIdx, hovered, selected, color, outlineColor);
+    }
 
+    /// <summary>With points editable, a link's bend points, while the link
+    /// is hovered or selected or one of its points is dragged.</summary>
+    private static void DrawLinkPointsWhileShown(
+        EditorContext editor, int linkIdx, bool hovered, bool selected, uint color, uint outlineColor)
+    {
+        NodesContext g = G;
+        LinkData link = editor.Links.Pool[linkIdx];
         if (!g.Io.EditableLinkPoints)
         {
             return;
@@ -263,23 +272,30 @@ public static partial class NodeEditor
 
     /// <summary>
     /// With points editable, the nearest bend point of any link within
-    /// <see cref="NodesStyle.LinkPointHoverRadius"/> of the mouse: its link's
-    /// slot (or -1), and the point's index in <paramref name="pointIdx"/> (or
-    /// -1). Called when no pin and no node is hovered, before the links'
-    /// curves are tested: a point takes the mouse before any link's curve.
+    /// <see cref="NodesStyle.LinkPointHoverRadius"/> of the mouse, and with
+    /// loose ends on (plan step W5), the nearest loose link's plug within
+    /// <see cref="NodesStyle.LooseEndHoverRadius"/> of its free end, the
+    /// nearer of the two winning: its link's slot (or -1), and a point's
+    /// index in <paramref name="pointIdx"/> (or -1; a plug sets
+    /// <see cref="NodesContext.HoveredLooseEnd"/> instead). Called when no
+    /// pin and no node is hovered, before the links' curves are tested: a
+    /// point or a plug takes the mouse before any link's curve.
     /// </summary>
     private static int ResolveHoveredLinkPoint(EditorContext editor, out int pointIdx)
     {
         NodesContext g = G;
         pointIdx = -1;
-        if (!g.Io.EditableLinkPoints)
+        bool points = g.Io.EditableLinkPoints, plugs = g.Io.LooseLinkEnds;
+        if (!points && !plugs)
         {
             return -1;
         }
 
         float radiusSqr = g.Style.LinkPointHoverRadius * g.Style.LinkPointHoverRadius;
+        float plugRadiusSqr = g.Style.LooseEndHoverRadius * g.Style.LooseEndHoverRadius;
         float smallest = float.MaxValue;
         int hoveredLink = -1;
+        bool looseEnd = false;
         ObjectPool<LinkData> links = editor.Links;
         for (int idx = 0; idx < links.Pool.Count; ++idx)
         {
@@ -287,18 +303,31 @@ public static partial class NodeEditor
             {
                 continue;
             }
-            List<Vector2> points = links.Pool[idx].Points;
-            for (int k = 0; k < points.Count; ++k)
+            LinkData link = links.Pool[idx];
+            for (int k = 0; points && k < link.Points.Count; ++k)
             {
-                float distanceSqr = LengthSqr(GridSpaceToScreenSpace(editor, points[k]) - g.MousePos);
+                float distanceSqr = LengthSqr(GridSpaceToScreenSpace(editor, link.Points[k]) - g.MousePos);
                 if (distanceSqr < radiusSqr && distanceSqr < smallest)
                 {
                     smallest = distanceSqr;
                     hoveredLink = idx;
                     pointIdx = k;
+                    looseEnd = false;
+                }
+            }
+            if (plugs && link.EndPinIdx == -1)
+            {
+                float distanceSqr = LengthSqr(GridSpaceToScreenSpace(editor, link.LooseEnd) - g.MousePos);
+                if (distanceSqr < plugRadiusSqr && distanceSqr < smallest)
+                {
+                    smallest = distanceSqr;
+                    hoveredLink = idx;
+                    pointIdx = -1;
+                    looseEnd = true;
                 }
             }
         }
+        g.HoveredLooseEnd = looseEnd;
         return hoveredLink;
     }
 
@@ -337,9 +366,7 @@ public static partial class NodeEditor
     {
         NodesContext g = G;
         LinkData link = editor.Links.Pool[linkIdx];
-        PinData startPin = editor.Pins.Pool[link.StartPinIdx];
-        PinData endPin = editor.Pins.Pool[link.EndPinIdx];
-        Span<Vector2> knots = LinkKnots(editor, startPin.Pos, endPin.Pos, startPin.Type, link.Points);
+        Span<Vector2> knots = KnotsOf(editor, link);
 
         int nearestPiece = 0;
         Vector2 nearest = knots[0];
@@ -412,13 +439,16 @@ public static partial class NodeEditor
     }
 
     /// <summary>
-    /// After a node drag has moved the selected nodes this frame: the bend
-    /// points of every link whose two nodes both moved go with them, by as
-    /// far as its start node went. A link with one node left behind keeps
-    /// its points where they are.
+    /// After a node drag has moved the selected nodes this frame: with
+    /// points editable, the bend points of every link whose two nodes both
+    /// moved go with them, by as far as its start node went (a link with one
+    /// node left behind keeps its points where they are); with loose ends on
+    /// (plan step W5), every loose link hanging from a moved node goes with
+    /// it, free end and points.
     /// </summary>
     private static void TranslateLinkPointsWithNodes(EditorContext editor)
     {
+        NodesContext g = G;
         ObjectPool<LinkData> links = editor.Links;
         for (int linkIdx = 0; linkIdx < links.Pool.Count; ++linkIdx)
         {
@@ -427,7 +457,15 @@ public static partial class NodeEditor
                 continue;
             }
             LinkData link = links.Pool[linkIdx];
-            if (link.Points.Count == 0)
+            if (link.EndPinIdx == -1)
+            {
+                if (g.Io.LooseLinkEnds)
+                {
+                    CarryLooseLinkWithItsNode(editor, link);
+                }
+                continue;
+            }
+            if (link.Points.Count == 0 || !g.Io.EditableLinkPoints)
             {
                 continue;
             }

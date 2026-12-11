@@ -153,7 +153,10 @@ public static partial class NodeEditor
     /// <summary>A left press on a link: with the detach modifier held it
     /// detaches the link at its nearer end; on a pin it detaches (if the pin
     /// allows a drag to) or starts a new link; elsewhere it selects the
-    /// link. <paramref name="pinIdx"/> is the hovered pin, or -1.</summary>
+    /// link. <paramref name="pinIdx"/> is the hovered pin, or -1. A loose
+    /// link (plan step W5) has only its free end to take off: with loose ends
+    /// on, a press on its plug, or on it with the detach modifier held, picks
+    /// it up.</summary>
     private static void BeginLinkInteraction(EditorContext editor, int linkIdx, int pinIdx = -1)
     {
         NodesContext g = G;
@@ -161,6 +164,16 @@ public static partial class NodeEditor
         // This will in a link detach via clicking.
 
         bool modifierPressed = NodesIO.IsHeld(g.Io.LinkDetachWithModifierClick, ImGui.GetIO());
+
+        if (editor.Links.Pool[linkIdx].EndPinIdx == -1)
+        {
+            if (g.Io.LooseLinkEnds && (modifierPressed || g.HoveredLooseEnd))
+            {
+                PickUpLooseEnd(editor, linkIdx);
+                return;
+            }
+            modifierPressed = false;
+        }
 
         if (modifierPressed)
         {
@@ -282,6 +295,16 @@ public static partial class NodeEditor
             {
                 LinkData link = editor.Links.Pool[linkIdx];
 
+                // A loose link (plan step W5): its curve or its plug.
+                if (link.EndPinIdx == -1)
+                {
+                    if (RectangleOverlapsLooseLink(editor, link, boxRect))
+                    {
+                        editor.SelectedLinkIndices.Add(linkIdx);
+                    }
+                    continue;
+                }
+
                 PinData pinStart = editor.Pins.Pool[link.StartPinIdx];
                 PinData pinEnd = editor.Pins.Pool[link.EndPinIdx];
                 Rect nodeStartRect = editor.Nodes.Pool[pinStart.ParentNodeIdx].Rect;
@@ -330,8 +353,8 @@ public static partial class NodeEditor
             }
 
             // The bend points of links between moved nodes go with them
-            // (plan step W4).
-            if (shouldTranslate && g.Io.EditableLinkPoints)
+            // (plan step W4), and the loose links of a moved node (W5).
+            if (shouldTranslate && (g.Io.EditableLinkPoints || g.Io.LooseLinkEnds))
             {
                 TranslateLinkPointsWithNodes(editor);
             }
@@ -535,6 +558,28 @@ public static partial class NodeEditor
                     break;
                 }
 
+                // With loose ends on (plan step W5): Escape or a right press
+                // lets go of a dragged link as of a held one, and a click that
+                // detached a link holds its end rather than plugging it
+                // straight back.
+                if (g.Io.LooseLinkEnds)
+                {
+                    if (LetsGoOfALink())
+                    {
+                        g.UIState |= UIState.LinkDropped;
+                        editor.ClickInteraction.Type = ClickInteractionType.WaitForRelease;
+                        break;
+                    }
+
+                    if (g.LeftMouseReleased &&
+                        editor.ClickInteraction.LinkCreation.Type == LinkCreationType.FromDetach &&
+                        IsClickToHold())
+                    {
+                        editor.ClickInteraction.LinkCreation.Held = true;
+                        break;
+                    }
+                }
+
                 bool createLink = shouldSnap && (g.LeftMouseReleased || linkCreationOnSnap);
 
                 if (createLink && maybeDuplicateLinkIdx == -1)
@@ -564,7 +609,15 @@ public static partial class NodeEditor
                     editor.ClickInteraction.Type = ClickInteractionType.None;
                     if (!createLink)
                     {
-                        g.UIState |= UIState.LinkDropped;
+                        // On free canvas, left loose (plan step W5).
+                        if (g.Io.LooseLinkEnds && OverFreeCanvas())
+                        {
+                            LeaveLinkLoose(editor);
+                        }
+                        else
+                        {
+                            g.UIState |= UIState.LinkDropped;
+                        }
                     }
                 }
             }
@@ -753,6 +806,24 @@ public static partial class NodeEditor
             }
 
             LinkData link = links.Pool[idx];
+
+            // A loose link (plan step W5) is hovered along its curve, never
+            // by its pin: it has no end to take off there.
+            if (link.EndPinIdx == -1)
+            {
+                if (g.HoveredPinIdx != -1)
+                {
+                    continue;
+                }
+                float looseDistance = GetDistanceToLinkPath(KnotsOf(Editor, link), g.MousePos);
+                if (looseDistance < g.Style.LinkHoverDistance && looseDistance < smallestDistance)
+                {
+                    smallestDistance = looseDistance;
+                    linkIdxWithSmallestDistance = idx;
+                }
+                continue;
+            }
+
             PinData startPin = pins.Pool[link.StartPinIdx];
             PinData endPin = pins.Pool[link.EndPinIdx];
 

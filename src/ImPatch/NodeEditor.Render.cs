@@ -271,10 +271,6 @@ public static partial class NodeEditor
     {
         NodesContext g = G;
         LinkData link = editor.Links.Pool[linkIdx];
-        PinData startPin = editor.Pins.Pool[link.StartPinIdx];
-        PinData endPin = editor.Pins.Pool[link.EndPinIdx];
-
-        CubicBezier cubicBezier = GetCubicBezier(startPin.Pos, endPin.Pos, startPin.Type, g.Style.LinkLineSegmentsPerLength);
 
         bool linkHovered =
             g.HoveredLinkIdx == linkIdx &&
@@ -311,6 +307,16 @@ public static partial class NodeEditor
             outlineColor = link.ColorStyle.OutlineHovered;
         }
 
+        // A loose link (plan step W5) runs to its free end, with a plug.
+        if (link.EndPinIdx == -1)
+        {
+            DrawLooseLink(editor, linkIdx, linkHovered, linkSelected, linkColor, outlineColor);
+            return;
+        }
+
+        PinData startPin = editor.Pins.Pool[link.StartPinIdx];
+        PinData endPin = editor.Pins.Pool[link.EndPinIdx];
+
         // A link with bend points (plan step W4) bends through them.
         if (link.Points.Count != 0)
         {
@@ -318,6 +324,7 @@ public static partial class NodeEditor
             return;
         }
 
+        CubicBezier cubicBezier = GetCubicBezier(startPin.Pos, endPin.Pos, startPin.Type, g.Style.LinkLineSegmentsPerLength);
         DrawLinkCurve(
             cubicBezier,
             linkColor,

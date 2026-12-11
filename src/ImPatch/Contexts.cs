@@ -182,6 +182,15 @@ public sealed class NodesContext
     /// step W4; not in imnodes).</summary>
     internal int HoveredLinkPointIdx = -1;
 
+    /// <summary>The hovered link is loose and the mouse is on the plug at its
+    /// free end (plan step W5; not in imnodes).</summary>
+    internal bool HoveredLooseEnd;
+
+    /// <summary>Where a link left loose this frame ends, in grid space (plan
+    /// step W5; not in imnodes): valid while <see cref="UIState"/> has
+    /// <c>LinkLeftLoose</c>.</summary>
+    internal Vector2 LooseEndPosition;
+
     internal int DeletedLinkIdx = -1;
     internal int SnapLinkIdx = -1;
 

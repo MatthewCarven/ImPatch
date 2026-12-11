@@ -38,16 +38,23 @@ public static unsafe partial class NodeEditor
 
     /// <summary>
     /// At the release that would drop a link begun from a pin: whether it is
-    /// held instead. It is when the IO asks for it, the link was begun from
-    /// the pin rather than by detaching one, and the press was a click: the
-    /// mouse never went past ImGui's drag threshold from where it was
-    /// pressed, the release frame's position included (ImGui stops measuring
-    /// once the button is up).
+    /// held instead. It is when the link was begun from the pin (or from a
+    /// loose link's plug, plan step W5) rather than by detaching one, and the
+    /// press was a click to hold (<see cref="IsClickToHold"/>).
     /// </summary>
-    private static bool ShouldHoldLink(EditorContext editor)
+    private static bool ShouldHoldLink(EditorContext editor) =>
+        editor.ClickInteraction.LinkCreation.Type != LinkCreationType.FromDetach && IsClickToHold();
+
+    /// <summary>
+    /// At a release: whether the IO holds links on a click and the press was
+    /// one: the mouse never went past ImGui's drag threshold from where it
+    /// was pressed, the release frame's position included (ImGui stops
+    /// measuring once the button is up).
+    /// </summary>
+    private static bool IsClickToHold()
     {
         NodesContext g = G;
-        if (!g.Io.HoldLinksOnClick || editor.ClickInteraction.LinkCreation.Type != LinkCreationType.Standard)
+        if (!g.Io.HoldLinksOnClick)
         {
             return false;
         }
@@ -62,8 +69,9 @@ public static unsafe partial class NodeEditor
     /// A held link, once drawn this frame: a right press or Escape lets it
     /// go; a left press makes it where it snaps to a pin
     /// (<paramref name="canMake"/>: a pin it may join, and no link joins the
-    /// two already) and lets it go anywhere else, except in the minimap,
-    /// which moves the view and keeps it held.
+    /// two already), leaves it loose on free canvas with loose ends on (plan
+    /// step W5), and lets it go anywhere else, except in the minimap, which
+    /// moves the view and keeps it held.
     /// </summary>
     private static void UpdateHeldLink(EditorContext editor, bool canMake)
     {
@@ -87,6 +95,13 @@ public static unsafe partial class NodeEditor
 
         if (!canMake)
         {
+            if (g.Io.LooseLinkEnds && OverFreeCanvas())
+            {
+                LeaveLinkLoose(editor);
+                editor.ClickInteraction.LinkCreation.Held = false;
+                editor.ClickInteraction.Type = ClickInteractionType.WaitForRelease;
+                return;
+            }
             LetGoOfHeldLink(editor, waitForRelease: true);
             return;
         }

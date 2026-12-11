@@ -68,6 +68,15 @@ namespace CSharpSynthRack.Nodes;
 /// (<see cref="GetLinkPointEdits"/>) for the app to make, as it reports a
 /// node's new position. A link with no points draws and behaves as in
 /// imnodes.</para>
+/// <para>And loose links (plan step W5, <c>NodeEditor.LooseLinks.cs</c>):
+/// <see cref="LooseLink(int, int, Vector2, ReadOnlySpan{Vector2})"/> submits
+/// a link that hangs from one pin, its other end free on the canvas with a
+/// plug drawn there. With <see cref="NodesIO.LooseLinkEnds"/> on, a link let
+/// go of on free canvas is left loose (<see cref="IsLinkLeftLoose"/>) rather
+/// than dropped, a press on a loose link's plug picks it up again, Escape or
+/// a right press lets go of a dragged link, a click that detaches a link
+/// holds its end, and a node drag carries its loose links' free ends. Off,
+/// the default, imnodes' rules stand.</para>
 /// </remarks>
 public static partial class NodeEditor
 {
@@ -539,7 +548,8 @@ public static partial class NodeEditor
 
     /// <summary>Whether a dragged link was dropped away from a pin this frame.
     /// With <paramref name="includingDetachedLinks"/> false, a link detached
-    /// from a pin and dropped doesn't count.</summary>
+    /// from a pin and dropped doesn't count. A link left loose
+    /// (<see cref="IsLinkLeftLoose"/>, plan step W5) is not dropped.</summary>
     public static bool IsLinkDropped(bool includingDetachedLinks = true) =>
         IsLinkDropped(out _, includingDetachedLinks);
 
@@ -631,8 +641,9 @@ public static partial class NodeEditor
         return isCreated;
     }
 
-    /// <summary>Whether a link was detached from a pin this frame, and which.
-    /// The caller deletes it.</summary>
+    /// <summary>Whether a link was detached from a pin this frame, or a loose
+    /// link picked up by its free end (<see cref="NodesIO.LooseLinkEnds"/>,
+    /// plan step W5), and which. The caller deletes it.</summary>
     public static bool IsLinkDestroyed(out int linkId)
     {
         NodesContext g = G;

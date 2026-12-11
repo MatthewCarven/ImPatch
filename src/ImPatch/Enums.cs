@@ -99,6 +99,15 @@ public enum NodesStyleVar
     /// <summary>How near the mouse must be to a link's bend point to hover
     /// it, in screen pixels (plan step W4). Not in imnodes.</summary>
     LinkPointHoverRadius,
+
+    /// <summary>The size of the plug drawn at a loose link's free end, in
+    /// screen pixels (plan step W5). Not in imnodes.</summary>
+    LooseEndPlugSize,
+
+    /// <summary>How near the mouse must be to a loose link's free end to
+    /// hover its plug, in screen pixels (plan step W5). Not in
+    /// imnodes.</summary>
+    LooseEndHoverRadius,
     Count,
 }
 
@@ -193,6 +202,11 @@ internal enum UIState
     LinkStarted = 1 << 0,
     LinkDropped = 1 << 1,
     LinkCreated = 1 << 2,
+
+    /// <summary>A link was let go of on free canvas and left loose there
+    /// (<see cref="NodesIO.LooseLinkEnds"/>, plan step W5). Not in
+    /// imnodes.</summary>
+    LinkLeftLoose = 1 << 3,
 }
 
 /// <summary>What a press on the canvas started (imnodes'
@@ -233,6 +247,11 @@ public enum LinkPointEditKind
 
     /// <summary>A point was removed, by a double-click on it.</summary>
     Removed,
+
+    /// <summary>A loose link's free end moved, carried with its node as the
+    /// node was dragged (<see cref="NodesIO.LooseLinkEnds"/>, plan step W5).
+    /// The index is -1 and the position is the end's new place.</summary>
+    EndMoved,
 }
 
 /// <summary>

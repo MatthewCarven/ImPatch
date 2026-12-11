@@ -51,6 +51,18 @@ public sealed class NodesStyle
     /// does (plan step W4). Not in imnodes.</summary>
     public float LinkPointHoverRadius = 8f;
 
+    /// <summary>The size of the plug drawn at a loose link's free end
+    /// (<see cref="NodeEditor.LooseLink"/>), in screen pixels whatever the
+    /// zoom: its barrel is this tall and half as long again, centred on the
+    /// end, and a tip half as long and two fifths as tall points on the way
+    /// the link runs (plan step W5). Not in imnodes.</summary>
+    public float LooseEndPlugSize = 8f;
+
+    /// <summary>How near the mouse must be to a loose link's free end to
+    /// hover its plug, in screen pixels (<see cref="NodesIO.LooseLinkEnds"/>,
+    /// plan step W5). Not in imnodes.</summary>
+    public float LooseEndHoverRadius = 12f;
+
     /// <summary>The radius of <see cref="PinShape.Circle"/> and <see cref="PinShape.CircleFilled"/>.</summary>
     public float PinCircleRadius = 4f;
 
@@ -103,6 +115,8 @@ public sealed class NodesStyle
             case NodesStyleVar.LinkOutlineThickness: return ref LinkOutlineThickness;
             case NodesStyleVar.LinkPointRadius: return ref LinkPointRadius;
             case NodesStyleVar.LinkPointHoverRadius: return ref LinkPointHoverRadius;
+            case NodesStyleVar.LooseEndPlugSize: return ref LooseEndPlugSize;
+            case NodesStyleVar.LooseEndHoverRadius: return ref LooseEndHoverRadius;
             default:
                 found = false;
                 return ref GridSpacing;
@@ -332,6 +346,35 @@ public sealed class NodesIO
     /// a link selects it, as in imnodes.
     /// </summary>
     public bool EditableLinkPoints;
+
+    /// <summary>
+    /// Loose link ends (plan step W5; not in imnodes). On:
+    /// <list type="bullet">
+    /// <item>a link being made that is let go of on free canvas (released
+    /// there after a drag, or a held link pressed there; free canvas is
+    /// inside the canvas, under no pin and no node, and not on the minimap)
+    /// is left loose: <see cref="NodeEditor.IsLinkLeftLoose"/> reports where,
+    /// and <see cref="NodeEditor.IsLinkDropped(bool)"/> does not. The app
+    /// submits it from the next frame with <see cref="NodeEditor.LooseLink"/>.
+    /// Let go of anywhere else it is dropped, as before;</item>
+    /// <item>Escape or a right press lets go of a link being dragged, as of
+    /// a held one, reported as dropped;</item>
+    /// <item>a press on a loose link's plug, or a press on a loose link with
+    /// <see cref="LinkDetachWithModifierClick"/> held, picks it up: it is
+    /// reported destroyed (<see cref="NodeEditor.IsLinkDestroyed"/>), and a
+    /// link is made from its pin as from a press on the pin, through its
+    /// bend points;</item>
+    /// <item>with <see cref="HoldLinksOnClick"/> on too, a click that
+    /// detaches a link (with <see cref="LinkDetachWithModifierClick"/> held)
+    /// holds the detached end, rather than plugging it straight back;</item>
+    /// <item>a node drag carries the free ends and bend points of its loose
+    /// links, reported as edits (<see cref="LinkPointEditKind.EndMoved"/>,
+    /// <see cref="LinkPointEditKind.Moved"/>).</item>
+    /// </list>
+    /// Off, the default, a link let go of on empty canvas is dropped and a
+    /// loose link is drawn, hovered and selected as a link, as in imnodes.
+    /// </summary>
+    public bool LooseLinkEnds;
 
     /// <summary>Whether a modifier is held, as imnodes reads its
     /// <c>bool*</c>: <see cref="ModifierKey.None"/> is never held.</summary>
