@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test (Windows)
+    # Windows, where the oracle's recordings of native imnodes were made:
+    # they fingerprint what Dear ImGui's native code draws, bit for bit.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore ImPatch.slnx
+
+      # Debug, as the tests are written for: some check the library's
+      # debug-only assertions.
+      - name: Build
+        run: dotnet build ImPatch.slnx --no-restore
+
+      # Headless: each test draws in an ImGui context in process, with no
+      # window and no GPU.
+      - name: Test
+        run: dotnet test ImPatch.slnx --no-build

@@ -8,7 +8,7 @@
 // library keeps no junctions between frames: what a branch hangs from is only
 // how it is drawn and hit-tested, and the app's to keep.
 //
-// With NodesIO.LinkBranchModifier held (and EditableLinkPoints on), a press on
+// With ImPatchIO.LinkBranchModifier held (and EditableLinkPoints on), a press on
 // a link starts a new link from its output, branching from the bend point
 // under the mouse, or from a point added where the curve passes nearest. The
 // app asks IsLinkBranching when the link is made or left loose, and submits it
@@ -21,7 +21,7 @@
 using System.Numerics;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 /// <summary>
 /// Where a branch hangs from (plan step W6; not in imnodes): a bend point of
@@ -77,7 +77,7 @@ public static partial class NodeEditor
     /// pin, as if it had none.</para>
     /// <para>Where it holds, the curve leaves the trunk's point on the way
     /// the trunk runs through it, as a link's leaves its pin level, and a dot
-    /// (<see cref="NodesStyle.JunctionDotRadius"/>) is drawn there over both
+    /// (<see cref="ImPatchStyle.JunctionDotRadius"/>) is drawn there over both
     /// links, in the trunk's colour for its state over its outline, half as
     /// large again while the trunk's point is hovered or dragged. The branch
     /// is hovered and box-selected along that curve, and is not hovered by
@@ -116,7 +116,7 @@ public static partial class NodeEditor
 
     /// <summary>
     /// Whether the link being made branches from a dot on another link (plan
-    /// step W6; not in imnodes): begun with <see cref="NodesIO.LinkBranchModifier"/>,
+    /// step W6; not in imnodes): begun with <see cref="ImPatchIO.LinkBranchModifier"/>,
     /// or a branch detached or picked up by its far end. Says which link it
     /// hangs from (its id this frame) and which of that link's bend points,
     /// counted from its output end: a point the press added is reported as
@@ -129,7 +129,7 @@ public static partial class NodeEditor
     /// </summary>
     public static bool IsLinkBranching(out int trunkLinkId, out int pointIndex)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         EditorContext editor = Editor;
         bool underWay =
@@ -382,7 +382,7 @@ public static partial class NodeEditor
     /// </summary>
     private static void DrawJunctionDots(EditorContext editor)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         ObjectPool<LinkData> links = editor.Links;
         for (int idx = 0; idx < links.Pool.Count; ++idx)
         {
@@ -402,8 +402,8 @@ public static partial class NodeEditor
             {
                 DrawJunctionDot(
                     dot,
-                    g.Style.Colors[(int)NodesCol.Link],
-                    g.Style.Colors[(int)NodesCol.LinkOutline],
+                    g.Style.Colors[(int)ImPatchCol.Link],
+                    g.Style.Colors[(int)ImPatchCol.LinkOutline],
                     g.Style.LinkOutlineThickness,
                     big: false);
                 continue;
@@ -441,7 +441,7 @@ public static partial class NodeEditor
     // ----- making a branch
 
     /// <summary>
-    /// A press on a link between two pins with <see cref="NodesIO.LinkBranchModifier"/>
+    /// A press on a link between two pins with <see cref="ImPatchIO.LinkBranchModifier"/>
     /// held: a link is begun from its output, as from a press on the
     /// output's pin, hanging from the bend point under the mouse
     /// (<paramref name="pointIdx"/>), or, away from its points, from a new

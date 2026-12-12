@@ -6,7 +6,7 @@
 using System.Numerics;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 /// <summary>Called for each minimap node the mouse is over (imnodes'
 /// <c>ImNodesMiniMapNodeHoveringCallback</c>).</summary>
@@ -25,7 +25,7 @@ internal struct LinkCreationState
 
     /// <summary>The link is held: begun by a click on its pin, it follows
     /// the mouse with no button down until a press ends it
-    /// (<see cref="NodesIO.HoldLinksOnClick"/>, plan step W3; not in imnodes).
+    /// (<see cref="ImPatchIO.HoldLinksOnClick"/>, plan step W3; not in imnodes).
     /// True only while the interaction is <see cref="ClickInteractionType.LinkCreation"/>,
     /// or <see cref="ClickInteractionType.Panning"/> begun while it was
     /// held.</summary>
@@ -33,7 +33,7 @@ internal struct LinkCreationState
 
     /// <summary>The link being made branches from a dot on another link, its
     /// trunk, rather than from its pin (plan step W6; not in imnodes): begun
-    /// with <see cref="NodesIO.LinkBranchModifier"/>, or a branch detached
+    /// with <see cref="ImPatchIO.LinkBranchModifier"/>, or a branch detached
     /// or picked up by its other end. Its start pin is the trunk's
     /// output's.</summary>
     public bool FromJunction;
@@ -105,11 +105,11 @@ internal struct ClickInteractionState
 
 /// <summary>A colour pushed with <see cref="NodeEditor.PushColorStyle"/>: the
 /// value to restore.</summary>
-internal readonly record struct ColElement(uint Color, NodesCol Item);
+internal readonly record struct ColElement(uint Color, ImPatchCol Item);
 
-/// <summary>A style value pushed with <see cref="NodeEditor.PushStyleVar(NodesStyleVar, float)"/>:
+/// <summary>A style value pushed with <see cref="NodeEditor.PushStyleVar(ImPatchStyleVar, float)"/>:
 /// the value to restore (a float in <c>X</c>, or a vector).</summary>
-internal readonly record struct StyleVarElement(NodesStyleVar Item, Vector2 Value);
+internal readonly record struct StyleVarElement(ImPatchStyleVar Item, Vector2 Value);
 
 /// <summary>
 /// One canvas's nodes, pins, links, selection, panning and minimap (imnodes'
@@ -195,7 +195,7 @@ public sealed class EditorContext
 /// editor context, the style and IO, the push stacks, and what is hovered and
 /// happening this frame. Make one with <see cref="NodeEditor.CreateContext"/>.
 /// </summary>
-public sealed class NodesContext
+public sealed class ImPatchContext
 {
     internal EditorContext DefaultEditorCtx = null!;
     internal EditorContext? EditorCtx;
@@ -215,8 +215,8 @@ public sealed class NodesContext
     internal Scope CurrentScope;
 
     // Configuration state
-    internal readonly NodesIO Io = new();
-    internal readonly NodesStyle Style = new();
+    internal readonly ImPatchIO Io = new();
+    internal readonly ImPatchStyle Style = new();
     internal readonly List<ColElement> ColorModifierStack = [];
     internal readonly List<StyleVarElement> StyleModifierStack = [];
 

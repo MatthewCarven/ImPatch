@@ -5,7 +5,7 @@
 // submits a link with Link, and keeps it: the library keeps none between
 // frames.
 //
-// With NodesIO.LooseLinkEnds on, a link being made that is let go of on free
+// With ImPatchIO.LooseLinkEnds on, a link being made that is let go of on free
 // canvas is reported as left loose (IsLinkLeftLoose) rather than dropped, so
 // the app can submit it as a loose link from the next frame; a press on a
 // loose link's plug picks it up again, reported as destroyed, as a detached
@@ -18,7 +18,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 public static partial class NodeEditor
 {
@@ -54,20 +54,20 @@ public static partial class NodeEditor
     /// <remarks>
     /// <para>The curve runs from the pin to the free end as a link's runs
     /// between two pins, level at both ends, and a plug
-    /// (<see cref="NodesStyle.LooseEndPlugSize"/>) is drawn centred on the
+    /// (<see cref="ImPatchStyle.LooseEndPlugSize"/>) is drawn centred on the
     /// free end, its tip pointing on the way the link runs, in the link's
     /// colour for its state, over its outline when it has one, the tip in
     /// the outline's colour. The free end and the points count towards the
     /// content the minimap shows, and the minimap draws the curve without a
     /// plug. A press on the curve selects it, the box selector takes it where
     /// it touches the curve or the plug, and its bend points are edited as a
-    /// link's are (<see cref="NodesIO.EditableLinkPoints"/>).</para>
-    /// <para>With <see cref="NodesIO.LooseLinkEnds"/> on, the mouse on the
-    /// plug (within <see cref="NodesStyle.LooseEndHoverRadius"/> of the free
+    /// link's are (<see cref="ImPatchIO.EditableLinkPoints"/>).</para>
+    /// <para>With <see cref="ImPatchIO.LooseLinkEnds"/> on, the mouse on the
+    /// plug (within <see cref="ImPatchStyle.LooseEndHoverRadius"/> of the free
     /// end, after pins and nodes, the nearer of a plug and a bend point
     /// winning) hovers it (<see cref="IsLooseEndHovered"/>), and a press
     /// there, or anywhere on the link with
-    /// <see cref="NodesIO.LinkDetachWithModifierClick"/> held, picks it up:
+    /// <see cref="ImPatchIO.LinkDetachWithModifierClick"/> held, picks it up:
     /// <see cref="IsLinkDestroyed"/> reports it, for the app to stop
     /// submitting it, and a link is made from its pin through its points, as
     /// from a press on the pin. A node drag carries its free end and points
@@ -75,7 +75,7 @@ public static partial class NodeEditor
     /// </remarks>
     public static void LooseLink(int id, int startAttributeId, Vector2 end, ReadOnlySpan<Vector2> points)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.Editor, "LooseLink outside BeginNodeEditor (or inside a node)");
 
         EditorContext editor = Editor;
@@ -90,16 +90,16 @@ public static partial class NodeEditor
 
     /// <summary>
     /// Whether a link being made was let go of on free canvas this frame and
-    /// left loose there (<see cref="NodesIO.LooseLinkEnds"/>), the attribute
+    /// left loose there (<see cref="ImPatchIO.LooseLinkEnds"/>), the attribute
     /// it started at, and where its free end is, in grid space (snapped to
-    /// the grid with <see cref="NodesStyleFlags.GridSnapping"/> on). The app
+    /// the grid with <see cref="ImPatchStyleFlags.GridSnapping"/> on). The app
     /// submits it with <see cref="LooseLink(int, int, Vector2)"/> from the
     /// next frame, or forgets it. Call after <see cref="EndNodeEditor"/>. Not
     /// in imnodes.
     /// </summary>
     public static bool IsLinkLeftLoose(out int startedAtAttributeId, out Vector2 endGridSpacePos)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         bool leftLoose = (g.UIState & UIState.LinkLeftLoose) != 0;
         EditorContext editor = Editor;
@@ -109,12 +109,12 @@ public static partial class NodeEditor
     }
 
     /// <summary>Whether the mouse is on a loose link's plug
-    /// (<see cref="NodesIO.LooseLinkEnds"/> on), and which link, which is
+    /// (<see cref="ImPatchIO.LooseLinkEnds"/> on), and which link, which is
     /// hovered too. Call after <see cref="EndNodeEditor"/>. Not in
     /// imnodes.</summary>
     public static bool IsLooseEndHovered(out int linkId)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         bool hovered = g.HoveredLooseEnd && g.HoveredLinkIdx != -1;
         linkId = hovered ? Editor.Links.Pool[g.HoveredLinkIdx].Id : 0;
@@ -140,7 +140,7 @@ public static partial class NodeEditor
 
     /// <summary>
     /// The plug at a loose link's free end, in screen space: a barrel
-    /// <see cref="NodesStyle.LooseEndPlugSize"/> tall and half as long again,
+    /// <see cref="ImPatchStyle.LooseEndPlugSize"/> tall and half as long again,
     /// centred on the end, and a tip half the barrel's length and two fifths
     /// its height, beyond it on the way the link runs into its free end
     /// (rightwards from an output's pin, leftwards from an input's, as the
@@ -177,7 +177,7 @@ public static partial class NodeEditor
     /// show.</summary>
     private static void DrawLooseLink(EditorContext editor, int linkIdx, bool hovered, bool selected, uint color, uint outlineColor)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         LinkData link = editor.Links.Pool[linkIdx];
         PinData startPin = editor.Pins.Pool[link.StartPinIdx];
         Span<Vector2> knots = KnotsOf(editor, link, out Vector2 startWay);
@@ -226,7 +226,7 @@ public static partial class NodeEditor
     /// A press on a loose link's plug (or on the link, with the detach
     /// modifier held): the loose link is reported destroyed, as a detached
     /// link is, and a link is made from its pin through its bend points, as
-    /// a press on the pin would begin one; a click (<see cref="NodesIO.HoldLinksOnClick"/>)
+    /// a press on the pin would begin one; a click (<see cref="ImPatchIO.HoldLinksOnClick"/>)
     /// holds it.
     /// </summary>
     private static void PickUpLooseEnd(EditorContext editor, int linkIdx)
@@ -254,7 +254,7 @@ public static partial class NodeEditor
     /// Call with the canvas current, after this frame's hover.</summary>
     private static bool OverFreeCanvas()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         return MouseInCanvas() && !IsMiniMapHovered() && g.HoveredPinIdx == -1 && g.HoveredNodeIdx == -1;
     }
 
@@ -262,7 +262,7 @@ public static partial class NodeEditor
     /// (snapped to the grid when snapping is on).</summary>
     private static void LeaveLinkLoose(EditorContext editor)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         g.UIState |= UIState.LinkLeftLoose;
         g.LooseEndPosition = SnapOriginToGrid(ScreenSpaceToGridSpace(editor, g.MousePos));
         AddTheBranchPoint(editor);
@@ -270,7 +270,7 @@ public static partial class NodeEditor
     }
 
     /// <summary>Escape or a right press, which let go of a link being
-    /// dragged (<see cref="NodesIO.LooseLinkEnds"/>) as of a held one.</summary>
+    /// dragged (<see cref="ImPatchIO.LooseLinkEnds"/>) as of a held one.</summary>
     private static bool LetsGoOfALink() =>
         ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsKeyPressed(ImGuiKey.Escape, false);
 

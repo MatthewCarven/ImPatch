@@ -2,13 +2,13 @@
 // imnodes is MIT-licensed, Copyright (c) 2019 Johann Muszynski: see
 // LICENSE-imnodes.md beside this file.
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
-/// <summary>The colours in <see cref="NodesStyle.Colors"/> (imnodes'
+/// <summary>The colours in <see cref="ImPatchStyle.Colors"/> (imnodes'
 /// <c>ImNodesCol_</c>), in imnodes' order, then this library's own
 /// (<see cref="LinkOutline"/>, <see cref="LinkOutlineHovered"/>,
 /// <see cref="LinkOutlineSelected"/>).</summary>
-public enum NodesCol
+public enum ImPatchCol
 {
     NodeBackground = 0,
     NodeBackgroundHovered,
@@ -41,7 +41,7 @@ public enum NodesCol
     MiniMapCanvasOutline,
 
     /// <summary>The outline drawn round a link, under it, when its
-    /// <see cref="NodesStyleVar.LinkOutlineThickness"/> is above zero. Taken
+    /// <see cref="ImPatchStyleVar.LinkOutlineThickness"/> is above zero. Taken
     /// per link at <see cref="NodeEditor.Link"/>, as the link colours are.
     /// Not in imnodes.</summary>
     LinkOutline,
@@ -71,7 +71,7 @@ public enum NodesCol
     PinLabelText,
 
     /// <summary>The outline round a pin's label tag,
-    /// <see cref="NodesStyle.PinLabelOutlineThickness"/> each side, so the
+    /// <see cref="ImPatchStyle.PinLabelOutlineThickness"/> each side, so the
     /// tag stands off the links leaving its pin, which are often the pin's
     /// colour too. Taken per pin as the attribute begins. Not in
     /// imnodes.</summary>
@@ -79,12 +79,12 @@ public enum NodesCol
     Count,
 }
 
-/// <summary>The style values <see cref="NodeEditor.PushStyleVar(NodesStyleVar, float)"/>
+/// <summary>The style values <see cref="NodeEditor.PushStyleVar(ImPatchStyleVar, float)"/>
 /// can change (imnodes' <c>ImNodesStyleVar_</c>, then this library's own,
 /// <see cref="LinkOutlineThickness"/>). <see cref="NodePadding"/>,
 /// <see cref="MiniMapPadding"/> and <see cref="MiniMapOffset"/> are vectors;
 /// the rest are floats.</summary>
-public enum NodesStyleVar
+public enum ImPatchStyleVar
 {
     GridSpacing = 0,
     NodeCornerRounding,
@@ -144,7 +144,7 @@ public enum NodesStyleVar
 /// <summary>imnodes' <c>ImNodesStyleFlags_</c>. Bit 1 is unused, as in
 /// imnodes.</summary>
 [Flags]
-public enum NodesStyleFlags
+public enum ImPatchStyleFlags
 {
     None = 0,
     NodeOutline = 1 << 0,
@@ -234,7 +234,7 @@ internal enum UIState
     LinkCreated = 1 << 2,
 
     /// <summary>A link was let go of on free canvas and left loose there
-    /// (<see cref="NodesIO.LooseLinkEnds"/>, plan step W5). Not in
+    /// (<see cref="ImPatchIO.LooseLinkEnds"/>, plan step W5). Not in
     /// imnodes.</summary>
     LinkLeftLoose = 1 << 3,
 }
@@ -260,7 +260,7 @@ internal enum ClickInteractionType
     WaitForRelease,
 
     /// <summary>A link's bend point is being dragged (plan step W4,
-    /// <see cref="NodesIO.EditableLinkPoints"/>). Not in imnodes.</summary>
+    /// <see cref="ImPatchIO.EditableLinkPoints"/>). Not in imnodes.</summary>
     LinkPoint,
 }
 
@@ -279,7 +279,7 @@ public enum LinkPointEditKind
     Removed,
 
     /// <summary>A loose link's free end moved, carried with its node as the
-    /// node was dragged (<see cref="NodesIO.LooseLinkEnds"/>, plan step W5).
+    /// node was dragged (<see cref="ImPatchIO.LooseLinkEnds"/>, plan step W5).
     /// The index is -1 and the position is the end's new place.</summary>
     EndMoved,
 }

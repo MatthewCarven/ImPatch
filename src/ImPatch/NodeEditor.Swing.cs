@@ -1,7 +1,7 @@
 // Not from imnodes: links that swing as ropes when their knots move (plan
 // step W9, docs/cimnodes-replacement-plan.md §7; a departure from imnodes,
-// editor-design §8). Opt-in (NodesIO.SwingingLinks), and only for links that
-// hang (NodesStyle.LinkSlack above zero): a taut link has nothing to swing.
+// editor-design §8). Opt-in (ImPatchIO.SwingingLinks), and only for links that
+// hang (ImPatchStyle.LinkSlack above zero): a taut link has nothing to swing.
 //
 // Each piece of a link's curve between two of its knots (its pins or free
 // end, its bend points, a branch's dot) is a rope of RopePointsPerPiece
@@ -17,14 +17,14 @@
 // still, by the same calls. A resting rope costs a comparison of its knots
 // each frame.
 //
-// The ropes step once per EndNodeEditor, by NodesIO.LinkSwingStep (1/60 s by
+// The ropes step once per EndNodeEditor, by ImPatchIO.LinkSwingStep (1/60 s by
 // default), never by ImGui's measured frame time, so the same frames give
 // the same picture every time. Their buffers belong to each link's slot and
 // keep their size, so a warm frame allocates nothing.
 
 using System.Numerics;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 public static partial class NodeEditor
 {
@@ -59,7 +59,7 @@ public static partial class NodeEditor
     /// swinging keeps its swing, carried along with its curve and scaled
     /// with each piece; a link at rest stays at rest. A pan needs no call:
     /// ropes swing in grid space, which a pan doesn't move.
-    /// (<see cref="NodesIO.SwingingLinks"/>, plan step W9; not in imnodes.)
+    /// (<see cref="ImPatchIO.SwingingLinks"/>, plan step W9; not in imnodes.)
     /// </summary>
     public static void CarryLinkSwing()
     {
@@ -83,14 +83,14 @@ public static partial class NodeEditor
     /// <summary>
     /// How far a link swings from its curve this frame, at its furthest, in
     /// screen pixels: 0 while it rests, or doesn't swing
-    /// (<see cref="NodesIO.SwingingLinks"/> off, or no slack), or isn't
+    /// (<see cref="ImPatchIO.SwingingLinks"/> off, or no slack), or isn't
     /// there. An app that redraws only when something changes can redraw
     /// while any link swings. Call after <see cref="EndNodeEditor"/>. Plan
     /// step W9; not in imnodes.
     /// </summary>
     public static float GetLinkSwing(int linkId)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         EditorContext editor = Editor;
         int idx = editor.Links.IdToIndex(linkId);
@@ -106,7 +106,7 @@ public static partial class NodeEditor
     /// (dragged or held) as last drawn: 0 when there is none.</summary>
     public static float GetSwingOfLinkBeingMade()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         EditorContext editor = Editor;
         LinkRope rope = editor.RopeBeingMade;
@@ -180,7 +180,7 @@ public static partial class NodeEditor
     /// </summary>
     internal static void StepLinkSwing(EditorContext editor)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         editor.SwingFrame++;
         bool on = g.Io.SwingingLinks;
         float step = SwingStep();
@@ -271,7 +271,7 @@ public static partial class NodeEditor
     /// </summary>
     private static void StepLinkBeingMade(EditorContext editor, ReadOnlySpan<Vector2> knots, Vector2 way)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         LinkRope rope = editor.RopeBeingMade;
         if (rope.SteppedOn == editor.SwingFrame)
         {
@@ -400,10 +400,10 @@ public static partial class NodeEditor
 
     /// <summary>Verlet: each point carries on as it moved last step, damped,
     /// pulled towards its place on the curve (a spring that swings in
-    /// <see cref="NodesStyle.LinkSwingPeriod"/>).</summary>
+    /// <see cref="ImPatchStyle.LinkSwingPeriod"/>).</summary>
     private static void Integrate(LinkRope rope, int count, float step)
     {
-        NodesStyle style = G.Style;
+        ImPatchStyle style = G.Style;
         float period = style.LinkSwingPeriod > 0.05f ? style.LinkSwingPeriod : 0.05f;
         float omega = 2f * MathF.PI / period;
         float pull = omega * omega * step * step;

@@ -1,10 +1,9 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using CSharpSynthRack.Nodes;
-using CSharpSynthRack.Tests.App;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// Labels on links and beside pins (plan step W7, the counts on the wire;
@@ -465,7 +464,7 @@ public sealed class NodeEditorLabelTests
     // ----- a pin's label -----
 
     /// <summary>A pin's label sits beside its pin, its tag
-    /// <see cref="NodesStyle.PinLabelOffset"/> from the pin's centre on the
+    /// <see cref="ImPatchStyle.PinLabelOffset"/> from the pin's centre on the
     /// side away from the node (right of an output, left of an input) and
     /// centred on its line; another offset moves it.</summary>
     [Fact]
@@ -514,7 +513,7 @@ public sealed class NodeEditorLabelTests
     }
 
     /// <summary>A pin's tag stands on its outline, in the outline colour the
-    /// pin was begun with, <see cref="NodesStyle.PinLabelOutlineThickness"/>
+    /// pin was begun with, <see cref="ImPatchStyle.PinLabelOutlineThickness"/>
     /// each side; at 0 it has none.</summary>
     [Fact]
     public void APinsTagHasAnOutlineOfItsOwn()
@@ -617,7 +616,7 @@ public sealed class NodeEditorLabelTests
         private static readonly Vector2[] NodeGrid = [default, new(40, 100), new(440, 100), new(440, 330), new(220, 390)];
 
         private readonly ImGuiContextPtr _gui;
-        private readonly NodesContext _nodes;
+        private readonly ImPatchContext _nodes;
         private readonly EditorContext _editor;
         private readonly Vector2[] _pos = new Vector2[5], _size = new Vector2[5], _grid = new Vector2[5];
         private readonly Vector2[] _inMin = new Vector2[5], _inMax = new Vector2[5];
@@ -668,15 +667,15 @@ public sealed class NodeEditorLabelTests
             _editor = NodeEditor.EditorContextCreate();
             NodeEditor.EditorContextSet(_editor);
             NodeEditor.GetIO().LinkDetachWithModifierClick = ModifierKey.Ctrl;
-            NodesStyle style = NodeEditor.GetStyle();
-            style.Colors[(int)NodesCol.Link] = LinkColour;
-            style.Colors[(int)NodesCol.LinkHovered] = HoveredColour;
-            style.Colors[(int)NodesCol.LinkSelected] = SelectedColour;
-            style.Colors[(int)NodesCol.LinkOutline] = OutlineColour;
-            style.Colors[(int)NodesCol.LinkOutlineHovered] = OutlineColour;
-            style.Colors[(int)NodesCol.LinkOutlineSelected] = OutlineColour;
-            style.Colors[(int)NodesCol.Pin] = PinColour;
-            style.Colors[(int)NodesCol.PinHovered] = PinHoveredColour;
+            ImPatchStyle style = NodeEditor.GetStyle();
+            style.Colors[(int)ImPatchCol.Link] = LinkColour;
+            style.Colors[(int)ImPatchCol.LinkHovered] = HoveredColour;
+            style.Colors[(int)ImPatchCol.LinkSelected] = SelectedColour;
+            style.Colors[(int)ImPatchCol.LinkOutline] = OutlineColour;
+            style.Colors[(int)ImPatchCol.LinkOutlineHovered] = OutlineColour;
+            style.Colors[(int)ImPatchCol.LinkOutlineSelected] = OutlineColour;
+            style.Colors[(int)ImPatchCol.Pin] = PinColour;
+            style.Colors[(int)ImPatchCol.PinHovered] = PinHoveredColour;
             for (int id = 1; id <= 4; id++)
             {
                 NodeEditor.SetNodeGridSpacePos(id, NodeGrid[id]);
@@ -684,7 +683,7 @@ public sealed class NodeEditorLabelTests
             Settle();
         }
 
-        public NodesStyle Style
+        public ImPatchStyle Style
         {
             get
             {
@@ -838,12 +837,12 @@ public sealed class NodeEditorLabelTests
             io.AddKeyEvent(ImGuiKey.LeftCtrl, ctrl);
             io.AddKeyEvent(ImGuiKey.ModCtrl, ctrl);
             ImGui.NewFrame();
-            NodesIO nodesIo = NodeEditor.GetIO();
+            ImPatchIO nodesIo = NodeEditor.GetIO();
             nodesIo.LooseLinkEnds = true;
             nodesIo.EditableLinkPoints = true;
-            NodeEditor.GetStyle().Colors[(int)NodesCol.LinkLabelText] = UseStyleTextColour ? StyleTextColour : TextColour;
-            NodeEditor.GetStyle().Colors[(int)NodesCol.PinLabelText] = PinTextColour;
-            NodeEditor.GetStyle().Colors[(int)NodesCol.PinLabelOutline] = PinOutlineColour;
+            NodeEditor.GetStyle().Colors[(int)ImPatchCol.LinkLabelText] = UseStyleTextColour ? StyleTextColour : TextColour;
+            NodeEditor.GetStyle().Colors[(int)ImPatchCol.PinLabelText] = PinTextColour;
+            NodeEditor.GetStyle().Colors[(int)ImPatchCol.PinLabelOutline] = PinOutlineColour;
             ImGui.SetNextWindowPos(HostPos);
             ImGui.SetNextWindowSize(HostSize);
             ImGui.Begin("host",
@@ -888,9 +887,9 @@ public sealed class NodeEditorLabelTests
 
         private static void Submit(Cable cable)
         {
-            NodeEditor.PushColorStyle(NodesCol.Link, cable.Colour);
-            NodeEditor.PushStyleVar(NodesStyleVar.LinkOutlineThickness, cable.Outline);
-            if (cable.TextColour is uint text) NodeEditor.PushColorStyle(NodesCol.LinkLabelText, text);
+            NodeEditor.PushColorStyle(ImPatchCol.Link, cable.Colour);
+            NodeEditor.PushStyleVar(ImPatchStyleVar.LinkOutlineThickness, cable.Outline);
+            if (cable.TextColour is uint text) NodeEditor.PushColorStyle(ImPatchCol.LinkLabelText, text);
             if (cable.Label is not null) NodeEditor.SetNextLinkLabel(cable.Label);
             ReadOnlySpan<Vector2> points = CollectionsMarshal.AsSpan(cable.Points);
             if (cable.End != -1)
@@ -914,9 +913,9 @@ public sealed class NodeEditorLabelTests
             NodeEditor.BeginNode(id);
             if (PinLabels.TryGetValue(In(id), out string? inLabel)) NodeEditor.SetNextPinLabel(inLabel);
             bool inColour = PinTextColours.TryGetValue(In(id), out uint inText);
-            if (inColour) NodeEditor.PushColorStyle(NodesCol.PinLabelText, inText);
+            if (inColour) NodeEditor.PushColorStyle(ImPatchCol.PinLabelText, inText);
             bool inOutline = PinOutlineColours.TryGetValue(In(id), out uint inEdge);
-            if (inOutline) NodeEditor.PushColorStyle(NodesCol.PinLabelOutline, inEdge);
+            if (inOutline) NodeEditor.PushColorStyle(ImPatchCol.PinLabelOutline, inEdge);
             NodeEditor.BeginInputAttribute(In(id));
             if (inOutline) NodeEditor.PopColorStyle();
             if (inColour) NodeEditor.PopColorStyle();
@@ -930,9 +929,9 @@ public sealed class NodeEditorLabelTests
             NodeEditor.EndStaticAttribute();
             if (PinLabels.TryGetValue(Out(id), out string? outLabel)) NodeEditor.SetNextPinLabel(outLabel);
             bool outColour = PinTextColours.TryGetValue(Out(id), out uint outText);
-            if (outColour) NodeEditor.PushColorStyle(NodesCol.PinLabelText, outText);
+            if (outColour) NodeEditor.PushColorStyle(ImPatchCol.PinLabelText, outText);
             bool outOutline = PinOutlineColours.TryGetValue(Out(id), out uint outEdge);
-            if (outOutline) NodeEditor.PushColorStyle(NodesCol.PinLabelOutline, outEdge);
+            if (outOutline) NodeEditor.PushColorStyle(ImPatchCol.PinLabelOutline, outEdge);
             NodeEditor.BeginOutputAttribute(Out(id));
             if (outOutline) NodeEditor.PopColorStyle();
             if (outColour) NodeEditor.PopColorStyle();

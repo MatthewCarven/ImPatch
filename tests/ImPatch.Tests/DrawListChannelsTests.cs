@@ -1,9 +1,8 @@
 using System.Numerics;
-using CSharpSynthRack.Nodes;
-using CSharpSynthRack.Tests.App;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// imnodes' two edits to ImGui's draw-list splitter, ported to C# (plan step

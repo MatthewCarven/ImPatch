@@ -1,10 +1,9 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using CSharpSynthRack.Nodes;
-using CSharpSynthRack.Tests.App;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// Loose links (plan step W5, editor-design §8), headless, frame by frame.
@@ -35,7 +34,7 @@ public sealed class NodeEditorLooseLinkTests
 
     private const uint OutlineColour = 0xFF8020E0, MiniMapLinkColour = 0xFF10E0E0;
 
-    /// <summary>The plug's size (<see cref="NodesStyle.LooseEndPlugSize"/>'s
+    /// <summary>The plug's size (<see cref="ImPatchStyle.LooseEndPlugSize"/>'s
     /// default).</summary>
     private const float Plug = 8f;
 
@@ -45,7 +44,7 @@ public sealed class NodeEditorLooseLinkTests
 
     // ----- left loose -----
 
-    /// <summary>With <see cref="NodesIO.LooseLinkEnds"/> off, a link let go
+    /// <summary>With <see cref="ImPatchIO.LooseLinkEnds"/> off, a link let go
     /// of on empty canvas is dropped, as in imnodes, and Escape does not let
     /// go of one being dragged.</summary>
     [Fact]
@@ -215,9 +214,9 @@ public sealed class NodeEditorLooseLinkTests
     // ----- hovering -----
 
     /// <summary>
-    /// The plug is hovered within <see cref="NodesStyle.LooseEndHoverRadius"/>
+    /// The plug is hovered within <see cref="ImPatchStyle.LooseEndHoverRadius"/>
     /// of the free end (the link with it), not beyond, not where a node lies
-    /// over it, and not with <see cref="NodesIO.LooseLinkEnds"/> off.
+    /// over it, and not with <see cref="ImPatchIO.LooseLinkEnds"/> off.
     /// </summary>
     [Fact]
     public void ThePlugIsHoveredWithinItsRadius()
@@ -258,7 +257,7 @@ public sealed class NodeEditorLooseLinkTests
         Assert.False(bench.PlugHovered);
     }
 
-    /// <summary>With points not editable (<see cref="NodesIO.EditableLinkPoints"/>
+    /// <summary>With points not editable (<see cref="ImPatchIO.EditableLinkPoints"/>
     /// off), a loose link's plug still hovers and its points do not.</summary>
     [Fact]
     public void WithPointsNotEditableThePlugStillHoversAndPointsDoNot()
@@ -356,7 +355,7 @@ public sealed class NodeEditorLooseLinkTests
         Assert.Equal(new[] { bench.ToGrid(point) }, moved.Points);
     }
 
-    /// <summary>With <see cref="NodesIO.HoldLinksOnClick"/>, a click on the
+    /// <summary>With <see cref="ImPatchIO.HoldLinksOnClick"/>, a click on the
     /// plug picks the link up and holds it, and a click on a pin makes
     /// it.</summary>
     [Fact]
@@ -375,7 +374,7 @@ public sealed class NodeEditorLooseLinkTests
 
     /// <summary>A press on a loose link's curve selects it, as a link's;
     /// with the detach modifier held it picks it up instead. Off,
-    /// <see cref="NodesIO.LooseLinkEnds"/> leaves both presses
+    /// <see cref="ImPatchIO.LooseLinkEnds"/> leaves both presses
     /// selecting.</summary>
     [Theory]
     [InlineData(true, false, false)]
@@ -397,7 +396,7 @@ public sealed class NodeEditorLooseLinkTests
     }
 
     /// <summary>A loose link's curve is hovered within
-    /// <see cref="NodesStyle.LinkHoverDistance"/> of it, as a link's, and
+    /// <see cref="ImPatchStyle.LinkHoverDistance"/> of it, as a link's, and
     /// not beyond.</summary>
     [Theory]
     [InlineData(6f, true)]
@@ -471,7 +470,7 @@ public sealed class NodeEditorLooseLinkTests
     }
 
     /// <summary>
-    /// With <see cref="NodesIO.HoldLinksOnClick"/>, a Ctrl+click on a link
+    /// With <see cref="ImPatchIO.HoldLinksOnClick"/>, a Ctrl+click on a link
     /// detaches its end and holds it (W3 put it straight back, as imnodes'
     /// detach does), and a click on a pin plugs it in.
     /// </summary>
@@ -528,7 +527,7 @@ public sealed class NodeEditorLooseLinkTests
     /// hanging from the nodes it moves, reported as edits (the end's as
     /// <see cref="LinkPointEditKind.EndMoved"/>), whether or not points are
     /// editable; a loose link of a node left where it was stays; with
-    /// <see cref="NodesIO.LooseLinkEnds"/> off none is carried.
+    /// <see cref="ImPatchIO.LooseLinkEnds"/> off none is carried.
     /// </summary>
     [Theory]
     [InlineData(true, true)]
@@ -694,7 +693,7 @@ public sealed class NodeEditorLooseLinkTests
         private static readonly Vector2 SpacerSize = new(100, 40);
 
         private readonly ImGuiContextPtr _gui;
-        private readonly NodesContext _nodes;
+        private readonly ImPatchContext _nodes;
         private readonly EditorContext _editor;
         private readonly Vector2[] _pos = new Vector2[4], _size = new Vector2[4], _grid = new Vector2[4];
         private readonly Vector2[] _inMin = new Vector2[4], _inMax = new Vector2[4];
@@ -748,12 +747,12 @@ public sealed class NodeEditorLooseLinkTests
             NodeEditor.GetIO().LinkDetachWithModifierClick = ModifierKey.Ctrl;
             LooseEnds = looseEnds;
             Editable = editable;
-            NodesStyle style = NodeEditor.GetStyle();
-            style.Colors[(int)NodesCol.Link] = LinkColour;
-            style.Colors[(int)NodesCol.LinkHovered] = HoveredColour;
-            style.Colors[(int)NodesCol.LinkSelected] = SelectedColour;
-            style.Colors[(int)NodesCol.LinkOutline] = OutlineColour;
-            style.Colors[(int)NodesCol.MiniMapLink] = MiniMapLinkColour;
+            ImPatchStyle style = NodeEditor.GetStyle();
+            style.Colors[(int)ImPatchCol.Link] = LinkColour;
+            style.Colors[(int)ImPatchCol.LinkHovered] = HoveredColour;
+            style.Colors[(int)ImPatchCol.LinkSelected] = SelectedColour;
+            style.Colors[(int)ImPatchCol.LinkOutline] = OutlineColour;
+            style.Colors[(int)ImPatchCol.MiniMapLink] = MiniMapLinkColour;
             for (int id = 1; id <= 3; id++)
             {
                 NodeEditor.SetNodeGridSpacePos(id, new Vector2(40 + 260 * (id - 1), 120));
@@ -832,8 +831,8 @@ public sealed class NodeEditorLooseLinkTests
         public void Snap(bool on)
         {
             MakeCurrent();
-            NodesStyle style = NodeEditor.GetStyle();
-            style.Flags = on ? style.Flags | NodesStyleFlags.GridSnapping : style.Flags & ~NodesStyleFlags.GridSnapping;
+            ImPatchStyle style = NodeEditor.GetStyle();
+            style.Flags = on ? style.Flags | ImPatchStyleFlags.GridSnapping : style.Flags & ~ImPatchStyleFlags.GridSnapping;
         }
 
         public Vector2 ToScreen(Vector2 grid) => grid + _offset;

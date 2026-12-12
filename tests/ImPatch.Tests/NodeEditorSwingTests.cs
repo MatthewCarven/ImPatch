@@ -1,14 +1,13 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
-using CSharpSynthRack.Nodes;
-using CSharpSynthRack.Tests.App;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
-/// Swing (plan step W9, editor-design §8): with <see cref="NodesIO.SwingingLinks"/>
+/// Swing (plan step W9, editor-design §8): with <see cref="ImPatchIO.SwingingLinks"/>
 /// on, a link that hangs (W8's slack) is a rope between its knots, left
 /// behind when they move, swinging back and resting on the curve it hangs in
 /// still. Headless and frame by frame: what swings and what doesn't, how it
@@ -155,8 +154,8 @@ public sealed class NodeEditorSwingTests
     [Fact]
     public void OffByDefaultAMovedNodesLinkHangsStill()
     {
-        var io = new NodesIO();
-        var style = new NodesStyle();
+        var io = new ImPatchIO();
+        var style = new ImPatchStyle();
         Assert.False(io.SwingingLinks);
         Assert.Equal(1f / 60f, io.LinkSwingStep);
         Assert.Equal(0.8f, style.LinkSwingPeriod);
@@ -464,7 +463,7 @@ public sealed class NodeEditorSwingTests
     // ----- its feel, and what wakes it -----
 
     /// <summary>
-    /// It swings in about its period (<see cref="NodesStyle.LinkSwingPeriod"/>,
+    /// It swings in about its period (<see cref="ImPatchStyle.LinkSwingPeriod"/>,
     /// 0.8 s; a little less, as its spacing stiffens it): with node 2 moved
     /// down, its middle swings across the still curve and back in about 40
     /// frames of 1/60 s, and with the period doubled in nearly twice as many.
@@ -1277,7 +1276,7 @@ public sealed class NodeEditorSwingTests
         private static readonly Vector2[] NodeGrid = [default, new(40, 100), new(440, 100), new(440, 330), new(220, 390)];
 
         private readonly ImGuiContextPtr _gui;
-        private readonly NodesContext _nodes;
+        private readonly ImPatchContext _nodes;
         private readonly EditorContext _editor;
         private readonly Vector2[] _pos = new Vector2[5], _size = new Vector2[5], _grid = new Vector2[5];
         private readonly Vector2[] _inMin = new Vector2[5], _inMax = new Vector2[5];
@@ -1328,14 +1327,14 @@ public sealed class NodeEditorSwingTests
             _editor = NodeEditor.EditorContextCreate();
             NodeEditor.EditorContextSet(_editor);
             NodeEditor.GetIO().LinkDetachWithModifierClick = ModifierKey.Ctrl;
-            NodesStyle style = NodeEditor.GetStyle();
-            style.Colors[(int)NodesCol.Link] = MadeColour;
-            style.Colors[(int)NodesCol.LinkHovered] = HoveredColour;
-            style.Colors[(int)NodesCol.LinkSelected] = SelectedColour;
-            style.Colors[(int)NodesCol.LinkOutline] = OutlineColour;
-            style.Colors[(int)NodesCol.LinkOutlineHovered] = OutlineColour;
-            style.Colors[(int)NodesCol.LinkOutlineSelected] = OutlineColour;
-            style.Colors[(int)NodesCol.MiniMapLink] = MiniMapLinkColour;
+            ImPatchStyle style = NodeEditor.GetStyle();
+            style.Colors[(int)ImPatchCol.Link] = MadeColour;
+            style.Colors[(int)ImPatchCol.LinkHovered] = HoveredColour;
+            style.Colors[(int)ImPatchCol.LinkSelected] = SelectedColour;
+            style.Colors[(int)ImPatchCol.LinkOutline] = OutlineColour;
+            style.Colors[(int)ImPatchCol.LinkOutlineHovered] = OutlineColour;
+            style.Colors[(int)ImPatchCol.LinkOutlineSelected] = OutlineColour;
+            style.Colors[(int)ImPatchCol.MiniMapLink] = MiniMapLinkColour;
             for (int id = 1; id <= 4; id++)
             {
                 NodeEditor.SetNodeGridSpacePos(id, NodeGrid[id]);
@@ -1343,7 +1342,7 @@ public sealed class NodeEditorSwingTests
             Settle();
         }
 
-        public NodesStyle Style
+        public ImPatchStyle Style
         {
             get
             {
@@ -1535,7 +1534,7 @@ public sealed class NodeEditorSwingTests
             io.AddKeyEvent(ImGuiKey.ModCtrl, ctrl);
             io.AddKeyEvent(ImGuiKey.Escape, escape);
             ImGui.NewFrame();
-            NodesIO nodesIo = NodeEditor.GetIO();
+            ImPatchIO nodesIo = NodeEditor.GetIO();
             nodesIo.LooseLinkEnds = true;
             nodesIo.EditableLinkPoints = true;
             nodesIo.HoldLinksOnClick = Hold;
@@ -1619,9 +1618,9 @@ public sealed class NodeEditorSwingTests
 
         private static void Submit(Cable cable)
         {
-            NodeEditor.PushColorStyle(NodesCol.Link, cable.Colour);
-            NodeEditor.PushStyleVar(NodesStyleVar.LinkOutlineThickness, cable.Outline);
-            NodeEditor.PushStyleVar(NodesStyleVar.LinkSlack, cable.Slack);
+            NodeEditor.PushColorStyle(ImPatchCol.Link, cable.Colour);
+            NodeEditor.PushStyleVar(ImPatchStyleVar.LinkOutlineThickness, cable.Outline);
+            NodeEditor.PushStyleVar(ImPatchStyleVar.LinkSlack, cable.Slack);
             if (cable.Label is not null) NodeEditor.SetNextLinkLabel(cable.Label);
             ReadOnlySpan<Vector2> points = CollectionsMarshal.AsSpan(cable.Points);
             if (cable.End != -1)

@@ -1,13 +1,12 @@
 using System.Numerics;
-using CSharpSynthRack.Nodes;
-using CSharpSynthRack.Tests.App;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// Click-click links (plan step W3, editor-design §8), headless, frame by
-/// frame. With <see cref="NodesIO.HoldLinksOnClick"/> on, a click on a pin (a
+/// frame. With <see cref="ImPatchIO.HoldLinksOnClick"/> on, a click on a pin (a
 /// press and release within ImGui's drag threshold) holds a link from it: the
 /// link follows the mouse with no button down, a press on a pin it may join
 /// makes it, and any other press, Escape or a right press lets it go, the
@@ -607,7 +606,7 @@ public sealed class NodeEditorHeldLinkTests
         private static readonly Vector2 SpacerSize = new(100, 40);
 
         private readonly ImGuiContextPtr _gui;
-        private readonly NodesContext _nodes;
+        private readonly ImPatchContext _nodes;
         private readonly EditorContext _editor;
         private readonly Vector2[] _pos = new Vector2[4], _size = new Vector2[4];
         private readonly Vector2[] _inMin = new Vector2[4], _inMax = new Vector2[4];
@@ -667,7 +666,7 @@ public sealed class NodeEditorHeldLinkTests
             _editor = NodeEditor.EditorContextCreate();
             NodeEditor.EditorContextSet(_editor);
             NodeEditor.GetIO().HoldLinksOnClick = hold;
-            NodeEditor.GetStyle().Colors[(int)NodesCol.Link] = LinkColour;
+            NodeEditor.GetStyle().Colors[(int)ImPatchCol.Link] = LinkColour;
             for (int id = 1; id <= 3; id++)
             {
                 NodeEditor.SetNodeGridSpacePos(id, new Vector2(40 + 260 * (id - 1), 120));

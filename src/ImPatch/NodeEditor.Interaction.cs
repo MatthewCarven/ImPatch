@@ -7,14 +7,14 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 public static partial class NodeEditor
 {
     private static Vector2 GetScreenSpacePinCoordinates(Rect nodeRect, Rect attributeRect, AttributeType type)
     {
         Check.Assert(type == AttributeType.Input || type == AttributeType.Output, "a pin is an input or an output");
-        NodesStyle style = G.Style;
+        ImPatchStyle style = G.Style;
         float x = type == AttributeType.Input
             ? (nodeRect.Min.X - style.PinOffset)
             : (nodeRect.Max.X + style.PinOffset);
@@ -62,7 +62,7 @@ public static partial class NodeEditor
             return;
         }
 
-        NodesContext g = G;
+        ImPatchContext g = G;
         editor.ClickInteraction.Type = ClickInteractionType.Node;
         // If the node is not already contained in the selection, then we want only
         // the interaction node to be selected, effective immediately.
@@ -167,11 +167,11 @@ public static partial class NodeEditor
     /// output end, for the detach modifier, is its dot.</summary>
     private static void BeginLinkInteraction(EditorContext editor, int linkIdx, int pinIdx = -1)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         // Check if we are clicking the link with the modifier pressed.
         // This will in a link detach via clicking.
 
-        bool modifierPressed = NodesIO.IsHeld(g.Io.LinkDetachWithModifierClick, ImGui.GetIO());
+        bool modifierPressed = ImPatchIO.IsHeld(g.Io.LinkDetachWithModifierClick, ImGui.GetIO());
 
         if (editor.Links.Pool[linkIdx].EndPinIdx == -1)
         {
@@ -230,7 +230,7 @@ public static partial class NodeEditor
             // A branch (plan step W6), from the point under the mouse or a
             // new one; a loose link is no trunk.
             else if (g.Io.EditableLinkPoints &&
-                     NodesIO.IsHeld(g.Io.LinkBranchModifier, ImGui.GetIO()) &&
+                     ImPatchIO.IsHeld(g.Io.LinkBranchModifier, ImGui.GetIO()) &&
                      editor.Links.Pool[linkIdx].EndPinIdx != -1 &&
                      OutputPinOf(editor, editor.Links.Pool[linkIdx]) != -1)
             {
@@ -255,7 +255,7 @@ public static partial class NodeEditor
 
     private static void BeginCanvasInteraction(EditorContext editor)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         bool anyUiElementHovered =
             g.HoveredNodeIdx != -1 || g.HoveredLinkIdx != -1 ||
             g.HoveredPinIdx != -1 || ImGui.IsAnyItemHovered();
@@ -366,12 +366,12 @@ public static partial class NodeEditor
 
     private static void TranslateSelectedNodes(EditorContext editor)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         if (g.LeftMouseDragging)
         {
             // If we have grid snap enabled, don't start moving nodes until we've moved the mouse
             // slightly
-            bool shouldTranslate = (g.Style.Flags & NodesStyleFlags.GridSnapping) != 0
+            bool shouldTranslate = (g.Style.Flags & ImPatchStyleFlags.GridSnapping) != 0
                 ? ImGui.GetIO().MouseDragMaxDistanceSqr[0] > 5.0
                 : true;
 
@@ -470,7 +470,7 @@ public static partial class NodeEditor
 
     private static void ClickInteractionUpdate(EditorContext editor)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         // A held link whose pin was not submitted this frame (its node was
         // deleted, say) is let go before its slot is freed (plan step W3).
         if (editor.ClickInteraction.LinkCreation.Held &&
@@ -491,8 +491,8 @@ public static partial class NodeEditor
 
                 BoxSelectorUpdateSelection(editor, boxRect);
 
-                uint boxSelectorColor = g.Style.Colors[(int)NodesCol.BoxSelector];
-                uint boxSelectorOutline = g.Style.Colors[(int)NodesCol.BoxSelectorOutline];
+                uint boxSelectorColor = g.Style.Colors[(int)ImPatchCol.BoxSelector];
+                uint boxSelectorOutline = g.Style.Colors[(int)ImPatchCol.BoxSelectorOutline];
                 g.CanvasDrawList.AddRectFilled(boxRect.Min, boxRect.Max, boxSelectorColor);
                 g.CanvasDrawList.AddRect(boxRect.Min, boxRect.Max, boxSelectorOutline);
 
@@ -753,7 +753,7 @@ public static partial class NodeEditor
     /// or -1.</summary>
     private static int ResolveHoveredPin(ObjectPool<PinData> pins, List<int> occludedPinIndices)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         float smallestDistance = float.MaxValue;
         int pinIdxWithSmallestDistance = -1;
 
@@ -827,7 +827,7 @@ public static partial class NodeEditor
     /// distance.</summary>
     private static int ResolveHoveredLink(ObjectPool<LinkData> links, ObjectPool<PinData> pins)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         float smallestDistance = float.MaxValue;
         int linkIdxWithSmallestDistance = -1;
 

@@ -6,7 +6,7 @@
 using System.Numerics;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 public static unsafe partial class NodeEditor
 {
@@ -22,7 +22,7 @@ public static unsafe partial class NodeEditor
     /// windows begun inside the canvas get no padding.</remarks>
     public static void BeginNodeEditor()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "BeginNodeEditor inside another BeginNodeEditor");
         g.CurrentScope = Scope.Editor;
 
@@ -61,15 +61,15 @@ public static unsafe partial class NodeEditor
         g.LeftMouseReleased = ImGui.IsMouseReleased(ImGuiMouseButton.Left);
         g.LeftMouseDragging = ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0.0f);
         g.AltMouseClicked =
-            (NodesIO.IsHeld(g.Io.EmulateThreeButtonMouse, io) && g.LeftMouseClicked) ||
+            (ImPatchIO.IsHeld(g.Io.EmulateThreeButtonMouse, io) && g.LeftMouseClicked) ||
             ImGui.IsMouseClicked(g.Io.AltMouseButton);
         g.AltMouseDragging =
-            (g.LeftMouseDragging && NodesIO.IsHeld(g.Io.EmulateThreeButtonMouse, io)) ||
+            (g.LeftMouseDragging && ImPatchIO.IsHeld(g.Io.EmulateThreeButtonMouse, io)) ||
             ImGui.IsMouseDragging(g.Io.AltMouseButton, 0.0f);
         g.AltMouseScrollDelta = io.MouseWheel;
         g.MultipleSelectModifier =
             g.Io.MultipleSelectModifier != ModifierKey.None
-                ? NodesIO.IsHeld(g.Io.MultipleSelectModifier, io)
+                ? ImPatchIO.IsHeld(g.Io.MultipleSelectModifier, io)
                 : io.KeyCtrl;
 
         g.ActiveAttribute = false;
@@ -78,7 +78,7 @@ public static unsafe partial class NodeEditor
         {
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(1f, 1f));
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(0f, 0f));
-            ImGui.PushStyleColor(ImGuiCol.ChildBg, g.Style.Colors[(int)NodesCol.GridBackground]);
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, g.Style.Colors[(int)ImPatchCol.GridBackground]);
             // imnodes' BeginChild(id, size, true, flags): the bool is the border.
             fixed (byte* id = "scrolling_region"u8)
             {
@@ -101,7 +101,7 @@ public static unsafe partial class NodeEditor
                 g.CanvasRectScreenSpace = new Rect(
                     EditorSpaceToScreenSpace(new Vector2(0f, 0f)), EditorSpaceToScreenSpace(canvasSize));
 
-                if ((g.Style.Flags & NodesStyleFlags.GridLines) != 0)
+                if ((g.Style.Flags & ImPatchStyleFlags.GridLines) != 0)
                 {
                     DrawGrid(editor, canvasSize);
                 }
@@ -121,7 +121,7 @@ public static unsafe partial class NodeEditor
     /// </summary>
     public static void EndNodeEditor()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.Editor, "EndNodeEditor without BeginNodeEditor (or inside a node)");
         g.CurrentScope = Scope.None;
 
@@ -324,7 +324,7 @@ public static unsafe partial class NodeEditor
     /// </summary>
     public static void BeginNode(int nodeId)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         // Remember to call BeginNodeEditor before calling BeginNode
         Check.Assert(g.CurrentScope == Scope.Editor, "BeginNode outside BeginNodeEditor (or inside another node)");
         g.CurrentScope = Scope.Node;
@@ -336,13 +336,13 @@ public static unsafe partial class NodeEditor
 
         NodeData node = editor.Nodes.Pool[nodeIdx];
         uint[] colors = g.Style.Colors;
-        node.ColorStyle.Background = colors[(int)NodesCol.NodeBackground];
-        node.ColorStyle.BackgroundHovered = colors[(int)NodesCol.NodeBackgroundHovered];
-        node.ColorStyle.BackgroundSelected = colors[(int)NodesCol.NodeBackgroundSelected];
-        node.ColorStyle.Outline = colors[(int)NodesCol.NodeOutline];
-        node.ColorStyle.Titlebar = colors[(int)NodesCol.TitleBar];
-        node.ColorStyle.TitlebarHovered = colors[(int)NodesCol.TitleBarHovered];
-        node.ColorStyle.TitlebarSelected = colors[(int)NodesCol.TitleBarSelected];
+        node.ColorStyle.Background = colors[(int)ImPatchCol.NodeBackground];
+        node.ColorStyle.BackgroundHovered = colors[(int)ImPatchCol.NodeBackgroundHovered];
+        node.ColorStyle.BackgroundSelected = colors[(int)ImPatchCol.NodeBackgroundSelected];
+        node.ColorStyle.Outline = colors[(int)ImPatchCol.NodeOutline];
+        node.ColorStyle.Titlebar = colors[(int)ImPatchCol.TitleBar];
+        node.ColorStyle.TitlebarHovered = colors[(int)ImPatchCol.TitleBarHovered];
+        node.ColorStyle.TitlebarSelected = colors[(int)ImPatchCol.TitleBarSelected];
         node.LayoutStyle.CornerRounding = g.Style.NodeCornerRounding;
         node.LayoutStyle.Padding = g.Style.NodePadding;
         node.LayoutStyle.BorderThickness = g.Style.NodeBorderThickness;
@@ -364,7 +364,7 @@ public static unsafe partial class NodeEditor
     /// controls (<see cref="GetNodeSubmissionOrder"/>; not in imnodes).</summary>
     public static void EndNode()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.Node, "EndNode without BeginNode (or inside an attribute)");
         g.CurrentScope = Scope.Editor;
 
@@ -401,7 +401,7 @@ public static unsafe partial class NodeEditor
     /// <summary>Ends the title bar: the node's content continues below it.</summary>
     public static void EndNodeTitleBar()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.Node, "EndNodeTitleBar outside a node");
         ImGui.EndGroup();
 
@@ -437,7 +437,7 @@ public static unsafe partial class NodeEditor
     /// <summary>Begins an attribute with no pin.</summary>
     public static void BeginStaticAttribute(int id)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         // Make sure to call BeginNode() before calling BeginAttribute()
         Check.Assert(g.CurrentScope == Scope.Node, "an attribute outside a node (or inside another attribute)");
         g.CurrentScope = Scope.Attribute;
@@ -450,7 +450,7 @@ public static unsafe partial class NodeEditor
 
     public static void EndStaticAttribute()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         // Make sure to call BeginNode() before calling BeginAttribute()
         Check.Assert(g.CurrentScope == Scope.Attribute, "EndStaticAttribute without BeginStaticAttribute");
         g.CurrentScope = Scope.Node;
@@ -467,7 +467,7 @@ public static unsafe partial class NodeEditor
 
     private static void BeginPinAttribute(int id, AttributeType type, PinShape shape, int nodeIdx)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         // Make sure to call BeginNode() before calling
         // BeginAttribute()
         Check.Assert(g.CurrentScope == Scope.Node, "an attribute outside a node (or inside another attribute)");
@@ -488,14 +488,14 @@ public static unsafe partial class NodeEditor
         pin.Type = type;
         pin.Shape = shape;
         pin.Flags = g.CurrentAttributeFlags;
-        pin.ColorStyle.Background = g.Style.Colors[(int)NodesCol.Pin];
-        pin.ColorStyle.Hovered = g.Style.Colors[(int)NodesCol.PinHovered];
+        pin.ColorStyle.Background = g.Style.Colors[(int)ImPatchCol.Pin];
+        pin.ColorStyle.Hovered = g.Style.Colors[(int)ImPatchCol.PinHovered];
         TakePinLabel(pin);
     }
 
     private static void EndPinAttribute()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.Attribute, "the end of an attribute that wasn't begun");
         g.CurrentScope = Scope.Node;
 
@@ -523,12 +523,12 @@ public static unsafe partial class NodeEditor
     /// the nodes and <see cref="EndNodeEditor"/>, every frame the link should
     /// exist: the app keeps its links, and a link not submitted is forgotten.
     /// </summary>
-    /// <remarks>The link takes <see cref="NodesStyle.LinkThickness"/>,
-    /// <see cref="NodesStyle.LinkOutlineThickness"/> and its three outline
-    /// colours (<see cref="NodesCol.LinkOutline"/>,
-    /// <see cref="NodesCol.LinkOutlineHovered"/>,
-    /// <see cref="NodesCol.LinkOutlineSelected"/>) as they are now, as it
-    /// takes its colours, so a <see cref="PushStyleVar(NodesStyleVar, float)"/>
+    /// <remarks>The link takes <see cref="ImPatchStyle.LinkThickness"/>,
+    /// <see cref="ImPatchStyle.LinkOutlineThickness"/> and its three outline
+    /// colours (<see cref="ImPatchCol.LinkOutline"/>,
+    /// <see cref="ImPatchCol.LinkOutlineHovered"/>,
+    /// <see cref="ImPatchCol.LinkOutlineSelected"/>) as they are now, as it
+    /// takes its colours, so a <see cref="PushStyleVar(ImPatchStyleVar, float)"/>
     /// around this call styles this link alone. An app that gives a link an
     /// outline of its own pushes all three outline colours (the same one
     /// three times for one outline in every state). imnodes read the
@@ -551,7 +551,7 @@ public static unsafe partial class NodeEditor
     /// <em>output</em> end to its input end, whichever attribute is passed
     /// first. Copied, so the caller's buffer may change after the call; a
     /// warm frame copies without allocating. With
-    /// <see cref="NodesIO.EditableLinkPoints"/> on, the user's edits to them
+    /// <see cref="ImPatchIO.EditableLinkPoints"/> on, the user's edits to them
     /// come back from <see cref="GetLinkPointEdits"/>, for the app to make
     /// and pass from the next frame.</param>
     /// <remarks>The points count towards the content the minimap shows, as
@@ -560,7 +560,7 @@ public static unsafe partial class NodeEditor
     /// hit-tests as imnodes.</remarks>
     public static void Link(int id, int startAttributeId, int endAttributeId, ReadOnlySpan<Vector2> points)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.Editor, "Link outside BeginNodeEditor (or inside a node)");
 
         EditorContext editor = Editor;
@@ -588,13 +588,13 @@ public static unsafe partial class NodeEditor
     /// content the minimap shows.</summary>
     private static void TakeLinkStyleAndPoints(EditorContext editor, LinkData link, ReadOnlySpan<Vector2> points)
     {
-        NodesContext g = G;
-        link.ColorStyle.Base = g.Style.Colors[(int)NodesCol.Link];
-        link.ColorStyle.Hovered = g.Style.Colors[(int)NodesCol.LinkHovered];
-        link.ColorStyle.Selected = g.Style.Colors[(int)NodesCol.LinkSelected];
-        link.ColorStyle.Outline = g.Style.Colors[(int)NodesCol.LinkOutline];
-        link.ColorStyle.OutlineHovered = g.Style.Colors[(int)NodesCol.LinkOutlineHovered];
-        link.ColorStyle.OutlineSelected = g.Style.Colors[(int)NodesCol.LinkOutlineSelected];
+        ImPatchContext g = G;
+        link.ColorStyle.Base = g.Style.Colors[(int)ImPatchCol.Link];
+        link.ColorStyle.Hovered = g.Style.Colors[(int)ImPatchCol.LinkHovered];
+        link.ColorStyle.Selected = g.Style.Colors[(int)ImPatchCol.LinkSelected];
+        link.ColorStyle.Outline = g.Style.Colors[(int)ImPatchCol.LinkOutline];
+        link.ColorStyle.OutlineHovered = g.Style.Colors[(int)ImPatchCol.LinkOutlineHovered];
+        link.ColorStyle.OutlineSelected = g.Style.Colors[(int)ImPatchCol.LinkOutlineSelected];
         link.LayoutStyle.Thickness = g.Style.LinkThickness;
         link.LayoutStyle.OutlineThickness = g.Style.LinkOutlineThickness;
         link.LayoutStyle.Slack = g.Style.LinkSlack;

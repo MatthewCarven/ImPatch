@@ -1,15 +1,14 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using CSharpSynthRack.Nodes;
-using CSharpSynthRack.Tests.App;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// Sag (plan step W8, editor-design §8): a link a little longer than its
 /// straight path hangs, each piece between its knots drooping by its own
-/// horizontal span (<see cref="NodesStyle.LinkSlack"/>). First the curve on
+/// horizontal span (<see cref="ImPatchStyle.LinkSlack"/>). First the curve on
 /// its own; then, headless and frame by frame, what is drawn, hovered, box
 /// selected, added, branched, labelled and shown on the minimap. The bench is
 /// the app: it submits its links each frame, each in its own colour with its
@@ -686,7 +685,7 @@ public sealed class NodeEditorSagTests
         private static readonly Vector2[] NodeGrid = [default, new(40, 100), new(440, 100), new(440, 330), new(220, 390)];
 
         private readonly ImGuiContextPtr _gui;
-        private readonly NodesContext _nodes;
+        private readonly ImPatchContext _nodes;
         private readonly EditorContext _editor;
         private readonly Vector2[] _pos = new Vector2[5], _size = new Vector2[5], _grid = new Vector2[5];
         private readonly Vector2[] _inMin = new Vector2[5], _inMax = new Vector2[5];
@@ -722,14 +721,14 @@ public sealed class NodeEditorSagTests
             _editor = NodeEditor.EditorContextCreate();
             NodeEditor.EditorContextSet(_editor);
             NodeEditor.GetIO().LinkDetachWithModifierClick = ModifierKey.Ctrl;
-            NodesStyle style = NodeEditor.GetStyle();
-            style.Colors[(int)NodesCol.Link] = MadeColour;
-            style.Colors[(int)NodesCol.LinkHovered] = HoveredColour;
-            style.Colors[(int)NodesCol.LinkSelected] = SelectedColour;
-            style.Colors[(int)NodesCol.LinkOutline] = OutlineColour;
-            style.Colors[(int)NodesCol.LinkOutlineHovered] = OutlineColour;
-            style.Colors[(int)NodesCol.LinkOutlineSelected] = OutlineColour;
-            style.Colors[(int)NodesCol.MiniMapLink] = MiniMapLinkColour;
+            ImPatchStyle style = NodeEditor.GetStyle();
+            style.Colors[(int)ImPatchCol.Link] = MadeColour;
+            style.Colors[(int)ImPatchCol.LinkHovered] = HoveredColour;
+            style.Colors[(int)ImPatchCol.LinkSelected] = SelectedColour;
+            style.Colors[(int)ImPatchCol.LinkOutline] = OutlineColour;
+            style.Colors[(int)ImPatchCol.LinkOutlineHovered] = OutlineColour;
+            style.Colors[(int)ImPatchCol.LinkOutlineSelected] = OutlineColour;
+            style.Colors[(int)ImPatchCol.MiniMapLink] = MiniMapLinkColour;
             for (int id = 1; id <= 4; id++)
             {
                 NodeEditor.SetNodeGridSpacePos(id, NodeGrid[id]);
@@ -737,7 +736,7 @@ public sealed class NodeEditorSagTests
             Settle();
         }
 
-        public NodesStyle Style
+        public ImPatchStyle Style
         {
             get
             {
@@ -839,7 +838,7 @@ public sealed class NodeEditorSagTests
             io.AddKeyEvent(ImGuiKey.ModAlt, alt);
             io.AddKeyEvent(ImGuiKey.Escape, escape);
             ImGui.NewFrame();
-            NodesIO nodesIo = NodeEditor.GetIO();
+            ImPatchIO nodesIo = NodeEditor.GetIO();
             nodesIo.LooseLinkEnds = true;
             nodesIo.EditableLinkPoints = true;
             nodesIo.HoldLinksOnClick = Hold;
@@ -914,9 +913,9 @@ public sealed class NodeEditorSagTests
 
         private static void Submit(Cable cable)
         {
-            NodeEditor.PushColorStyle(NodesCol.Link, cable.Colour);
-            NodeEditor.PushStyleVar(NodesStyleVar.LinkOutlineThickness, cable.Outline);
-            NodeEditor.PushStyleVar(NodesStyleVar.LinkSlack, cable.Slack);
+            NodeEditor.PushColorStyle(ImPatchCol.Link, cable.Colour);
+            NodeEditor.PushStyleVar(ImPatchStyleVar.LinkOutlineThickness, cable.Outline);
+            NodeEditor.PushStyleVar(ImPatchStyleVar.LinkSlack, cable.Slack);
             if (cable.Label is not null) NodeEditor.SetNextLinkLabel(cable.Label);
             ReadOnlySpan<Vector2> points = CollectionsMarshal.AsSpan(cable.Points);
             if (cable.End != -1)

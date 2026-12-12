@@ -6,7 +6,7 @@
 using System.Runtime.InteropServices;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 /// <summary>
 /// imnodes' two edits to Dear ImGui's draw-list splitter: adding channels to a

@@ -6,7 +6,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 /// <summary>
 /// An object kept in an <see cref="ObjectPool{T}"/>. imnodes builds a slot's

@@ -1,0 +1,4 @@
+* text=auto
+*.cs text diff=csharp
+# The oracle's recordings stay byte for byte as recorded.
+tests/ImPatch.Tests/Reference/** text eol=lf

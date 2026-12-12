@@ -7,7 +7,7 @@
 
 using System.Numerics;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 public static partial class NodeEditor
 {

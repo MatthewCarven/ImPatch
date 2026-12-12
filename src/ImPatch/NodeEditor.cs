@@ -5,7 +5,7 @@
 
 using System.Numerics;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 /// <summary>
 /// A node editor drawn with Dear ImGui: a port of imnodes to C#, with
@@ -44,17 +44,17 @@ namespace CSharpSynthRack.Nodes;
 /// window's.</para>
 /// <para>Beyond imnodes, the wire looks (plan steps W1 on). Each link takes
 /// its thickness when it is submitted, as it takes its colours, so a
-/// <see cref="PushStyleVar(NodesStyleVar, float)"/> of
-/// <see cref="NodesStyleVar.LinkThickness"/> around <see cref="Link"/> styles
+/// <see cref="PushStyleVar(ImPatchStyleVar, float)"/> of
+/// <see cref="ImPatchStyleVar.LinkThickness"/> around <see cref="Link"/> styles
 /// that link alone (imnodes read the thickness once, for every link, when
 /// the editor ended). And a link can have an outline, drawn under it in a
-/// colour of its own (<see cref="NodesStyleVar.LinkOutlineThickness"/>,
-/// <see cref="NodesCol.LinkOutline"/>), so a link the colour of the canvas
+/// colour of its own (<see cref="ImPatchStyleVar.LinkOutlineThickness"/>,
+/// <see cref="ImPatchCol.LinkOutline"/>), so a link the colour of the canvas
 /// still shows. The defaults draw no outline, and a style left alone
 /// between the links and <see cref="EndNodeEditor"/> draws as imnodes
 /// did.</para>
 /// <para>And click-click links (plan step W3, <c>NodeEditor.HeldLink.cs</c>):
-/// with <see cref="NodesIO.HoldLinksOnClick"/> on, a click on a pin holds a
+/// with <see cref="ImPatchIO.HoldLinksOnClick"/> on, a click on a pin holds a
 /// link that follows the mouse with no button down, until a press makes it
 /// (<see cref="IsLinkCreated(out int, out int)"/>) or lets it go
 /// (<see cref="IsLinkDropped(bool)"/>); <see cref="IsLinkHeld"/> reports it.
@@ -62,7 +62,7 @@ namespace CSharpSynthRack.Nodes;
 /// <para>And bend points (plan step W4, <c>NodeEditor.LinkPoints.cs</c>):
 /// <see cref="Link(int, int, int, ReadOnlySpan{Vector2})"/> takes a link's
 /// points, and the curve, its hover, box selection and minimap pass through
-/// them. With <see cref="NodesIO.EditableLinkPoints"/> on, the user adds,
+/// them. With <see cref="ImPatchIO.EditableLinkPoints"/> on, the user adds,
 /// drags and removes points, and a node drag carries the points of links
 /// whose two nodes it moves; the library reports each edit
 /// (<see cref="GetLinkPointEdits"/>) for the app to make, as it reports a
@@ -71,7 +71,7 @@ namespace CSharpSynthRack.Nodes;
 /// <para>And loose links (plan step W5, <c>NodeEditor.LooseLinks.cs</c>):
 /// <see cref="LooseLink(int, int, Vector2, ReadOnlySpan{Vector2})"/> submits
 /// a link that hangs from one pin, its other end free on the canvas with a
-/// plug drawn there. With <see cref="NodesIO.LooseLinkEnds"/> on, a link let
+/// plug drawn there. With <see cref="ImPatchIO.LooseLinkEnds"/> on, a link let
 /// go of on free canvas is left loose (<see cref="IsLinkLeftLoose"/>) rather
 /// than dropped, a press on a loose link's plug picks it up again, Escape or
 /// a right press lets go of a dragged link, a click that detaches a link
@@ -81,17 +81,17 @@ namespace CSharpSynthRack.Nodes;
 /// link submitted with a <see cref="LinkJunction"/> is a branch, drawn from
 /// a dot on a bend point of another link from the same output (its trunk)
 /// rather than from its output pin, on the way the trunk runs there. With
-/// <see cref="NodesIO.LinkBranchModifier"/> set (and bend points editable),
+/// <see cref="ImPatchIO.LinkBranchModifier"/> set (and bend points editable),
 /// a press on a link with the modifier held begins a branch from it, and
 /// <see cref="IsLinkBranching"/> tells the app what to hang the new link
 /// from. A link with no junction draws and behaves as before.</para>
 /// </remarks>
 public static partial class NodeEditor
 {
-    private static NodesContext? s_current;
+    private static ImPatchContext? s_current;
 
     /// <summary>imnodes' <c>GImNodes</c>, which must be set.</summary>
-    internal static NodesContext G
+    internal static ImPatchContext G
     {
         get
         {
@@ -103,9 +103,9 @@ public static partial class NodeEditor
     // [SECTION] contexts
 
     /// <summary>Makes a context, and makes it current if none is.</summary>
-    public static NodesContext CreateContext()
+    public static ImPatchContext CreateContext()
     {
-        var ctx = new NodesContext();
+        var ctx = new ImPatchContext();
         if (s_current == null)
             SetCurrentContext(ctx);
         Initialize(ctx);
@@ -114,7 +114,7 @@ public static partial class NodeEditor
 
     /// <summary>Destroys a context (the current one if null), and clears the
     /// current context if it was this one.</summary>
-    public static void DestroyContext(NodesContext? ctx = null)
+    public static void DestroyContext(ImPatchContext? ctx = null)
     {
         ctx ??= s_current;
         if (ctx == null)
@@ -124,11 +124,11 @@ public static partial class NodeEditor
             SetCurrentContext(null);
     }
 
-    public static NodesContext? GetCurrentContext() => s_current;
+    public static ImPatchContext? GetCurrentContext() => s_current;
 
-    public static void SetCurrentContext(NodesContext? ctx) => s_current = ctx;
+    public static void SetCurrentContext(ImPatchContext? ctx) => s_current = ctx;
 
-    private static void Initialize(NodesContext context)
+    private static void Initialize(ImPatchContext context)
     {
         context.CanvasOriginScreenSpace = Vector2.Zero;
         context.CanvasRectScreenSpace = new Rect(Vector2.Zero, Vector2.Zero);
@@ -148,7 +148,7 @@ public static partial class NodeEditor
         context.Style.SetColorsDark();
     }
 
-    private static void Shutdown(NodesContext ctx) => EditorContextFree(ctx.DefaultEditorCtx);
+    private static void Shutdown(ImPatchContext ctx) => EditorContextFree(ctx.DefaultEditorCtx);
 
     // [SECTION] editor contexts
 
@@ -191,31 +191,31 @@ public static partial class NodeEditor
 
     // [SECTION] style and IO
 
-    public static NodesIO GetIO() => G.Io;
+    public static ImPatchIO GetIO() => G.Io;
 
-    /// <summary>The current context's style. See <see cref="NodesStyle"/> for
+    /// <summary>The current context's style. See <see cref="ImPatchStyle"/> for
     /// the defaults.</summary>
-    public static NodesStyle GetStyle() => G.Style;
+    public static ImPatchStyle GetStyle() => G.Style;
 
     /// <summary>imnodes' dark colours, the default (on the current context's
     /// style when <paramref name="dest"/> is null).</summary>
-    public static void StyleColorsDark(NodesStyle? dest = null) => (dest ?? G.Style).SetColorsDark();
+    public static void StyleColorsDark(ImPatchStyle? dest = null) => (dest ?? G.Style).SetColorsDark();
 
-    public static void StyleColorsClassic(NodesStyle? dest = null) => (dest ?? G.Style).SetColorsClassic();
+    public static void StyleColorsClassic(ImPatchStyle? dest = null) => (dest ?? G.Style).SetColorsClassic();
 
-    public static void StyleColorsLight(NodesStyle? dest = null) => (dest ?? G.Style).SetColorsLight();
+    public static void StyleColorsLight(ImPatchStyle? dest = null) => (dest ?? G.Style).SetColorsLight();
 
     /// <summary>Sets a colour until the matching <see cref="PopColorStyle"/>.</summary>
-    public static void PushColorStyle(NodesCol item, uint color)
+    public static void PushColorStyle(ImPatchCol item, uint color)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         g.ColorModifierStack.Add(new ColElement(g.Style.Colors[(int)item], item));
         g.Style.Colors[(int)item] = color;
     }
 
     public static void PopColorStyle()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.ColorModifierStack.Count > 0, "PopColorStyle without a PushColorStyle");
         int last = g.ColorModifierStack.Count - 1;
         ColElement elem = g.ColorModifierStack[last];
@@ -226,10 +226,10 @@ public static partial class NodeEditor
     /// <summary>Sets a float style value until the matching
     /// <see cref="PopStyleVar"/>. A vector value is left alone (and asserts),
     /// as in imnodes.</summary>
-    public static void PushStyleVar(NodesStyleVar item, float value)
+    public static void PushStyleVar(ImPatchStyleVar item, float value)
     {
-        NodesContext g = G;
-        Check.Assert(item >= 0 && item < NodesStyleVar.Count, "style variable out of range");
+        ImPatchContext g = G;
+        Check.Assert(item >= 0 && item < ImPatchStyleVar.Count, "style variable out of range");
         ref float styleVar = ref g.Style.FloatVar(item, out bool found);
         if (found)
         {
@@ -243,10 +243,10 @@ public static partial class NodeEditor
     /// <summary>Sets a vector style value until the matching
     /// <see cref="PopStyleVar"/>. A float value is left alone (and asserts),
     /// as in imnodes.</summary>
-    public static void PushStyleVar(NodesStyleVar item, Vector2 value)
+    public static void PushStyleVar(ImPatchStyleVar item, Vector2 value)
     {
-        NodesContext g = G;
-        Check.Assert(item >= 0 && item < NodesStyleVar.Count, "style variable out of range");
+        ImPatchContext g = G;
+        Check.Assert(item >= 0 && item < ImPatchStyleVar.Count, "style variable out of range");
         ref Vector2 styleVar = ref g.Style.VectorVar(item, out bool found);
         if (found)
         {
@@ -259,7 +259,7 @@ public static partial class NodeEditor
 
     public static void PopStyleVar(int count = 1)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         while (count > 0)
         {
             Check.Assert(g.StyleModifierStack.Count > 0, "PopStyleVar without a PushStyleVar");
@@ -285,14 +285,14 @@ public static partial class NodeEditor
     /// <see cref="PopAttributeFlag"/>.</summary>
     public static void PushAttributeFlag(AttributeFlags flag)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         g.CurrentAttributeFlags |= flag;
         g.AttributeFlagStack.Add(g.CurrentAttributeFlags);
     }
 
     public static void PopAttributeFlag()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         // PopAttributeFlag called without a matching PushAttributeFlag!
         // The bottom value is always the default value, pushed in Initialize().
         Check.Assert(g.AttributeFlagStack.Count > 1, "PopAttributeFlag without a PushAttributeFlag");
@@ -340,7 +340,7 @@ public static partial class NodeEditor
 
     public static Vector2 GetNodeGridSpacePos(int nodeId) => FindNode(Editor, nodeId).Origin;
 
-    /// <summary>With <see cref="NodesStyleFlags.GridSnapping"/> on, snaps the
+    /// <summary>With <see cref="ImPatchStyleFlags.GridSnapping"/> on, snaps the
     /// node's origin to the grid.</summary>
     public static void SnapNodeToGrid(int nodeId)
     {
@@ -471,7 +471,7 @@ public static partial class NodeEditor
     /// <summary>Whether the mouse is over a node, and which.</summary>
     public static bool IsNodeHovered(out int nodeId)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         nodeId = 0;
         bool isHovered = g.HoveredNodeIdx != -1;
@@ -483,7 +483,7 @@ public static partial class NodeEditor
     /// <summary>Whether the mouse is over a link, and which.</summary>
     public static bool IsLinkHovered(out int linkId)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         linkId = 0;
         bool isHovered = g.HoveredLinkIdx != -1;
@@ -495,7 +495,7 @@ public static partial class NodeEditor
     /// <summary>Whether the mouse is over a pin, and which attribute's.</summary>
     public static bool IsPinHovered(out int attributeId)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         attributeId = 0;
         bool isHovered = g.HoveredPinIdx != -1;
@@ -508,7 +508,7 @@ public static partial class NodeEditor
     /// button is held over its ImGui content. Call inside a node.</summary>
     public static bool IsAttributeActive()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert((g.CurrentScope & Scope.Node) != 0, "call inside a node");
 
         if (!g.ActiveAttribute)
@@ -524,7 +524,7 @@ public static partial class NodeEditor
     /// <summary>Whether any attribute was active this frame, and which.</summary>
     public static bool IsAnyAttributeActive(out int attributeId)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert((g.CurrentScope & (Scope.Node | Scope.Attribute)) == 0, "call outside a node");
         attributeId = 0;
 
@@ -539,7 +539,7 @@ public static partial class NodeEditor
     /// and from which attribute.</summary>
     public static bool IsLinkStarted(out int startedAtAttributeId)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         // Call this function after EndNodeEditor()!
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         startedAtAttributeId = 0;
@@ -565,7 +565,7 @@ public static partial class NodeEditor
     /// link started at.</summary>
     public static bool IsLinkDropped(out int startedAtAttributeId, bool includingDetachedLinks = true)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         // Call this function after EndNodeEditor()!
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         startedAtAttributeId = 0;
@@ -627,7 +627,7 @@ public static partial class NodeEditor
     /// <summary>The made link's pins, output first.</summary>
     private static bool LinkCreatedPins(out PinData? startPin, out PinData? endPin, out bool createdFromSnap)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         startPin = endPin = null;
         createdFromSnap = false;
@@ -650,11 +650,11 @@ public static partial class NodeEditor
     }
 
     /// <summary>Whether a link was detached from a pin this frame, or a loose
-    /// link picked up by its free end (<see cref="NodesIO.LooseLinkEnds"/>,
+    /// link picked up by its free end (<see cref="ImPatchIO.LooseLinkEnds"/>,
     /// plan step W5), and which. The caller deletes it.</summary>
     public static bool IsLinkDestroyed(out int linkId)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         linkId = 0;
 
@@ -692,12 +692,12 @@ public static partial class NodeEditor
     internal static Rect ScreenSpaceToMiniMapSpace(EditorContext editor, Rect r) =>
         new(ScreenSpaceToMiniMapSpace(editor, r.Min), ScreenSpaceToMiniMapSpace(editor, r.Max));
 
-    /// <summary>With <see cref="NodesStyleFlags.GridSnapping"/> on, the origin
+    /// <summary>With <see cref="ImPatchStyleFlags.GridSnapping"/> on, the origin
     /// moved to the nearest grid point in each direction.</summary>
     internal static Vector2 SnapOriginToGrid(Vector2 origin)
     {
-        NodesStyle style = G.Style;
-        if ((style.Flags & NodesStyleFlags.GridSnapping) != 0)
+        ImPatchStyle style = G.Style;
+        if ((style.Flags & ImPatchStyleFlags.GridSnapping) != 0)
         {
             float spacing = style.GridSpacing;
             float spacing2 = spacing * 0.5f;

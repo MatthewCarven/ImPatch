@@ -1,6 +1,6 @@
 // Not from imnodes: click-click links (plan step W3,
 // docs/cimnodes-replacement-plan.md §7; a departure from imnodes, editor-design
-// §8). With NodesIO.HoldLinksOnClick on, a click on a pin holds a new link
+// §8). With ImPatchIO.HoldLinksOnClick on, a click on a pin holds a new link
 // from it: it follows the mouse with no button down, and the next press ends
 // it. imnodes makes links by a press, drag and release only.
 //
@@ -12,12 +12,12 @@
 using System.Numerics;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 public static unsafe partial class NodeEditor
 {
     /// <summary>
-    /// Whether a link is held (<see cref="NodesIO.HoldLinksOnClick"/>), and
+    /// Whether a link is held (<see cref="ImPatchIO.HoldLinksOnClick"/>), and
     /// from which attribute: begun by a click on that attribute's pin, it
     /// follows the mouse until a press ends it. False in the frame a press
     /// ended it. Call after <see cref="EndNodeEditor"/>. Not in imnodes.
@@ -53,7 +53,7 @@ public static unsafe partial class NodeEditor
     /// </summary>
     private static bool IsClickToHold()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         if (!g.Io.HoldLinksOnClick)
         {
             return false;
@@ -75,7 +75,7 @@ public static unsafe partial class NodeEditor
     /// </summary>
     private static void UpdateHeldLink(EditorContext editor, bool canMake)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         if (ImGui.IsMouseClicked(ImGuiMouseButton.Right))
         {
             LetGoOfHeldLink(editor, waitForRelease: true);
@@ -172,7 +172,7 @@ public static unsafe partial class NodeEditor
     /// the mouse (W9).</summary>
     private static void DrawLinkBeingMade(EditorContext editor, PinData startPin, Vector2 endPos)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         editor.LinkCreationEnd = endPos;
         Vector2 startPos = GetScreenSpacePinCoordinates(editor, startPin);
         Span<Vector2> knots = LinkKnots(editor, startPos, endPos, startPin.Type, editor.LinkCreationPoints);
@@ -184,9 +184,9 @@ public static unsafe partial class NodeEditor
             DrawLinkPath(
                 knots,
                 startWay,
-                g.Style.Colors[(int)NodesCol.Link],
+                g.Style.Colors[(int)ImPatchCol.Link],
                 g.Style.LinkThickness,
-                g.Style.Colors[(int)NodesCol.LinkOutline],
+                g.Style.Colors[(int)ImPatchCol.LinkOutline],
                 g.Style.LinkOutlineThickness,
                 g.Style.LinkLineSegmentsPerLength,
                 hang);
@@ -200,9 +200,9 @@ public static unsafe partial class NodeEditor
         CubicBezier cubicBezier = GetCubicBezier(startPos, endPos, startPin.Type, g.Style.LinkLineSegmentsPerLength, hang);
         DrawLinkCurve(
             cubicBezier,
-            g.Style.Colors[(int)NodesCol.Link],
+            g.Style.Colors[(int)ImPatchCol.Link],
             g.Style.LinkThickness,
-            g.Style.Colors[(int)NodesCol.LinkOutline],
+            g.Style.Colors[(int)ImPatchCol.LinkOutline],
             g.Style.LinkOutlineThickness);
     }
 }

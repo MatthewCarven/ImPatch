@@ -1,9 +1,8 @@
 using System.Numerics;
-using CSharpSynthRack.Nodes;
-using CSharpSynthRack.Tests.App;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// The wire looks the library adds to imnodes (plan step W1), headless,
@@ -247,8 +246,8 @@ public sealed class NodeEditorLinkStyleTests
     {
         using var bench = Bench.Row();
         var style = NodeEditor.GetStyle();
-        style.Colors[(int)NodesCol.Link] = StyleLink;
-        style.Colors[(int)NodesCol.LinkOutline] = StyleOutline;
+        style.Colors[(int)ImPatchCol.Link] = StyleLink;
+        style.Colors[(int)ImPatchCol.LinkOutline] = StyleOutline;
         style.LinkThickness = 5f;
         style.LinkOutlineThickness = 2f;
         bench.Frame(Rest, false);
@@ -340,7 +339,7 @@ public sealed class NodeEditorLinkStyleTests
         private static readonly Vector2 HostPos = new(20, 20), HostSize = new(760, 560);
 
         private readonly ImGuiContextPtr _gui;
-        private readonly NodesContext _nodes;
+        private readonly ImPatchContext _nodes;
         private readonly EditorContext _editor;
         private readonly Vector2[] _rowMin = new Vector2[4], _rowMax = new Vector2[4];
         private readonly Vector2[] _pos = new Vector2[4], _size = new Vector2[4];
@@ -362,7 +361,7 @@ public sealed class NodeEditorLinkStyleTests
             NodeEditor.SetCurrentContext(_nodes);
             _editor = NodeEditor.EditorContextCreate();
             NodeEditor.EditorContextSet(_editor);
-            NodeEditor.GetStyle().Colors[(int)NodesCol.MiniMapLink] = MiniMapLink;
+            NodeEditor.GetStyle().Colors[(int)ImPatchCol.MiniMapLink] = MiniMapLink;
         }
 
         /// <summary>The three nodes at one height, 260 apart, drawn for two
@@ -449,26 +448,26 @@ public sealed class NodeEditorLinkStyleTests
             for (int link = 1; link <= 2; link++)
             {
                 if (Looks[link] is not Look look) continue;
-                NodeEditor.PushColorStyle(NodesCol.Link, look.Color);
-                NodeEditor.PushColorStyle(NodesCol.LinkHovered, look.Hovered ?? look.Color);
-                NodeEditor.PushColorStyle(NodesCol.LinkSelected, look.Selected ?? look.Color);
+                NodeEditor.PushColorStyle(ImPatchCol.Link, look.Color);
+                NodeEditor.PushColorStyle(ImPatchCol.LinkHovered, look.Hovered ?? look.Color);
+                NodeEditor.PushColorStyle(ImPatchCol.LinkSelected, look.Selected ?? look.Color);
                 int pushedVars = 0, pushedColours = 3;
                 if (look.Outline is uint outline)
                 {
-                    NodeEditor.PushColorStyle(NodesCol.LinkOutline, outline);
+                    NodeEditor.PushColorStyle(ImPatchCol.LinkOutline, outline);
                     // One outline in every state, unless a state has its own.
-                    NodeEditor.PushColorStyle(NodesCol.LinkOutlineHovered, look.OutlineHovered ?? outline);
-                    NodeEditor.PushColorStyle(NodesCol.LinkOutlineSelected, look.OutlineSelected ?? outline);
+                    NodeEditor.PushColorStyle(ImPatchCol.LinkOutlineHovered, look.OutlineHovered ?? outline);
+                    NodeEditor.PushColorStyle(ImPatchCol.LinkOutlineSelected, look.OutlineSelected ?? outline);
                     pushedColours += 3;
                 }
                 if (look.Thickness is float thickness)
                 {
-                    NodeEditor.PushStyleVar(NodesStyleVar.LinkThickness, thickness);
+                    NodeEditor.PushStyleVar(ImPatchStyleVar.LinkThickness, thickness);
                     pushedVars++;
                 }
                 if (look.OutlineThickness is float outlineThickness)
                 {
-                    NodeEditor.PushStyleVar(NodesStyleVar.LinkOutlineThickness, outlineThickness);
+                    NodeEditor.PushStyleVar(ImPatchStyleVar.LinkOutlineThickness, outlineThickness);
                     pushedVars++;
                 }
                 NodeEditor.Link(link, link * 10 + 1, (link + 1) * 10);

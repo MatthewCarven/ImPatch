@@ -5,7 +5,7 @@
 using System.Numerics;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 public static unsafe partial class NodeEditor
 {
@@ -32,7 +32,7 @@ public static unsafe partial class NodeEditor
         MiniMapNodeHoveringCallback? nodeHoveringCallback = null,
         object? nodeHoveringCallbackData = null)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         // Check that editor size fraction is sane; must be in the range (0, 1]
         Check.Assert(sizeFraction > 0f && sizeFraction <= 1f, "the minimap's size fraction must be in (0, 1]");
 
@@ -73,7 +73,7 @@ public static unsafe partial class NodeEditor
     /// ratio, whole pixels.</summary>
     private static void CalcMiniMapLayout()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         EditorContext editor = Editor;
         Vector2 offset = g.Style.MiniMapOffset;
         Vector2 border = g.Style.MiniMapPadding;
@@ -134,7 +134,7 @@ public static unsafe partial class NodeEditor
 
     private static void MiniMapDrawNode(EditorContext editor, int nodeIdx)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         NodeData node = editor.Nodes.Pool[nodeIdx];
 
         Rect nodeRect = ScreenSpaceToMiniMapSpace(editor, node.Rect);
@@ -147,21 +147,21 @@ public static unsafe partial class NodeEditor
         if (editor.ClickInteraction.Type == ClickInteractionType.None &&
             ImGui.IsMouseHoveringRect(nodeRect.Min, nodeRect.Max))
         {
-            miniMapNodeBackground = g.Style.Colors[(int)NodesCol.MiniMapNodeBackgroundHovered];
+            miniMapNodeBackground = g.Style.Colors[(int)ImPatchCol.MiniMapNodeBackgroundHovered];
 
             // Run user callback when hovering a mini-map node
             editor.MiniMapNodeHoveringCallback?.Invoke(node.Id, editor.MiniMapNodeHoveringCallbackUserData);
         }
         else if (editor.SelectedNodeIndices.Contains(nodeIdx))
         {
-            miniMapNodeBackground = g.Style.Colors[(int)NodesCol.MiniMapNodeBackgroundSelected];
+            miniMapNodeBackground = g.Style.Colors[(int)ImPatchCol.MiniMapNodeBackgroundSelected];
         }
         else
         {
-            miniMapNodeBackground = g.Style.Colors[(int)NodesCol.MiniMapNodeBackground];
+            miniMapNodeBackground = g.Style.Colors[(int)ImPatchCol.MiniMapNodeBackground];
         }
 
-        uint miniMapNodeOutline = g.Style.Colors[(int)NodesCol.MiniMapNodeOutline];
+        uint miniMapNodeOutline = g.Style.Colors[(int)ImPatchCol.MiniMapNodeOutline];
 
         g.CanvasDrawList.AddRectFilled(nodeRect.Min, nodeRect.Max, miniMapNodeBackground, miniMapNodeRounding);
 
@@ -170,7 +170,7 @@ public static unsafe partial class NodeEditor
 
     private static void MiniMapDrawLink(EditorContext editor, int linkIdx)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         LinkData link = editor.Links.Pool[linkIdx];
 
         // It's possible for a link to be deleted in begin_link_interaction. A user
@@ -184,7 +184,7 @@ public static unsafe partial class NodeEditor
         }
 
         uint linkColor = g.Style.Colors[
-            editor.SelectedLinkIndices.Contains(linkIdx) ? (int)NodesCol.MiniMapLinkSelected : (int)NodesCol.MiniMapLink];
+            editor.SelectedLinkIndices.Contains(linkIdx) ? (int)ImPatchCol.MiniMapLinkSelected : (int)ImPatchCol.MiniMapLink];
 
         // A loose link (plan step W5): its curve, without the plug.
         if (link.EndPinIdx == -1)
@@ -247,18 +247,18 @@ public static unsafe partial class NodeEditor
     /// <summary>Draws the minimap and handles a press on it.</summary>
     private static void MiniMapUpdate()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         EditorContext editor = Editor;
 
         uint miniMapBackground;
 
         if (IsMiniMapHovered())
         {
-            miniMapBackground = g.Style.Colors[(int)NodesCol.MiniMapBackgroundHovered];
+            miniMapBackground = g.Style.Colors[(int)ImPatchCol.MiniMapBackgroundHovered];
         }
         else
         {
-            miniMapBackground = g.Style.Colors[(int)NodesCol.MiniMapBackground];
+            miniMapBackground = g.Style.Colors[(int)ImPatchCol.MiniMapBackground];
         }
 
         // Create a child window bellow mini-map, so it blocks all mouse interaction on canvas.
@@ -275,7 +275,7 @@ public static unsafe partial class NodeEditor
         // Draw minimap background and border
         g.CanvasDrawList.AddRectFilled(miniMapRect.Min, miniMapRect.Max, miniMapBackground);
 
-        g.CanvasDrawList.AddRect(miniMapRect.Min, miniMapRect.Max, g.Style.Colors[(int)NodesCol.MiniMapOutline]);
+        g.CanvasDrawList.AddRect(miniMapRect.Min, miniMapRect.Max, g.Style.Colors[(int)ImPatchCol.MiniMapOutline]);
 
         // Clip draw list items to mini-map rect (after drawing background/outline)
         g.CanvasDrawList.PushClipRect(miniMapRect.Min, miniMapRect.Max, true /* intersect with editor clip-rect */);
@@ -299,8 +299,8 @@ public static unsafe partial class NodeEditor
 
         // Draw editor canvas rect inside mini-map
         {
-            uint canvasColor = g.Style.Colors[(int)NodesCol.MiniMapCanvas];
-            uint outlineColor = g.Style.Colors[(int)NodesCol.MiniMapCanvasOutline];
+            uint canvasColor = g.Style.Colors[(int)ImPatchCol.MiniMapCanvas];
+            uint outlineColor = g.Style.Colors[(int)ImPatchCol.MiniMapCanvasOutline];
             Rect rect = ScreenSpaceToMiniMapSpace(editor, g.CanvasRectScreenSpace);
 
             g.CanvasDrawList.AddRectFilled(rect.Min, rect.Max, canvasColor);

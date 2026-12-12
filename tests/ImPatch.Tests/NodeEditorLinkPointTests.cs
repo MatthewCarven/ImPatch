@@ -1,10 +1,9 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using CSharpSynthRack.Nodes;
-using CSharpSynthRack.Tests.App;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// Bend points on links (plan step W4, editor-design §8), headless, frame by
@@ -166,6 +165,67 @@ public sealed class NodeEditorLinkPointTests
         bench.Frame(Rest);
         Assert.True(bench.NearestDrawn(LinkColour, low) < 3.5f);
         Assert.True(bench.NearestDrawn(LinkColour, right) < 3.5f);
+    }
+
+    /// <summary>
+    /// <see cref="NodeEditor.GetLinkCurvePoint"/>, the public way to find a
+    /// point on a link (plan step W10), is the curve the library draws: each
+    /// piece from its knot to the next, the same points as the pieces the
+    /// library builds, drooped by a slack as they are; a drawn link runs
+    /// through them and the mouse there hovers it. Bad knots or pieces throw.
+    /// </summary>
+    [Fact]
+    public void GetLinkCurvePointIsTheDrawnCurve()
+    {
+        Vector2[] knots = [new(100, 100), new(160, 300), new(400, 250), new(300, 80)];
+        for (int piece = 0; piece < 3; piece++)
+        {
+            Assert.Equal(knots[piece], NodeEditor.GetLinkCurvePoint(knots, piece, 0f));
+            Assert.Equal(knots[piece + 1], NodeEditor.GetLinkCurvePoint(knots, piece, 1f));
+            var still = NodeEditor.GetLinkPiece(knots, piece, 0.1f);
+            var hanging = NodeEditor.GetLinkPiece(knots, piece, 0.1f, new Vector2(1, 0), 0.3f);
+            foreach (float t in new[] { 0.25f, 0.5f, 0.8f })
+            {
+                Assert.Equal(NodeEditor.EvalCubicBezier(t, still.P0, still.P1, still.P2, still.P3),
+                    NodeEditor.GetLinkCurvePoint(knots, piece, t));
+                Assert.Equal(NodeEditor.EvalCurve(hanging, t), NodeEditor.GetLinkCurvePoint(knots, piece, t, 0.3f));
+            }
+        }
+        Assert.True(NodeEditor.GetLinkCurvePoint(knots, 1, 0.5f, 0.3f).Y > NodeEditor.GetLinkCurvePoint(knots, 1, 0.5f).Y + 10,
+            "a slack droops it");
+        Assert.Throws<ArgumentException>(() => NodeEditor.GetLinkCurvePoint([new(0, 0)], 0, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NodeEditor.GetLinkCurvePoint(knots, -1, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NodeEditor.GetLinkCurvePoint(knots, 3, 0.5f));
+
+        using var bench = new Bench();
+        bench.Linked[1] = true;
+        bench.Points[1].Add(bench.ToGrid(bench.ScreenAt(bench.Middle(1).X, 400)));
+        bench.Settle();
+        bench.Capture = true;
+        bench.Frame(Rest);
+        Vector2[] drawn = bench.Knots(1);
+        for (int piece = 0; piece < 2; piece++)
+        {
+            // ImGui draws each piece as a polyline joined at t = i / n, its
+            // outer vertices there half the 3 px line plus a 1 px fringe
+            // across from the curve (a little more where the joint turns);
+            // 6 px across, no vertex comes that near.
+            int n = NodeEditor.GetLinkPiece(drawn, piece, 0.1f).NumSegments;
+            Assert.True(n >= 8, $"piece {piece} has {n} segments");
+            foreach (int i in new[] { 1, n / 3, n / 2, n - 1 })
+            {
+                float t = i / (float)n;
+                Vector2 at = NodeEditor.GetLinkCurvePoint(drawn, piece, t);
+                Vector2 along = Vector2.Normalize(
+                    NodeEditor.GetLinkCurvePoint(drawn, piece, t + 0.01f) - NodeEditor.GetLinkCurvePoint(drawn, piece, t - 0.01f));
+                Vector2 off = at + 6f * new Vector2(-along.Y, along.X);
+                Assert.True(bench.NearestDrawn(LinkColour, at) < 3f, $"piece {piece} at {t}: {bench.NearestDrawn(LinkColour, at)}");
+                Assert.True(bench.NearestDrawn(LinkColour, off) > 3f, $"piece {piece} at {t}, 6 px off: {bench.NearestDrawn(LinkColour, off)}");
+            }
+        }
+        bench.Frame(NodeEditor.GetLinkCurvePoint(drawn, 1, 0.5f));
+        Assert.True(bench.LinkHovered);
+        Assert.Equal(1, bench.HoveredLink);
     }
 
     /// <summary>
@@ -839,7 +899,7 @@ public sealed class NodeEditorLinkPointTests
         private static readonly Vector2 SpacerSize = new(100, 40);
 
         private readonly ImGuiContextPtr _gui;
-        private readonly NodesContext _nodes;
+        private readonly ImPatchContext _nodes;
         private readonly EditorContext _editor;
         private readonly Vector2[] _pos = new Vector2[4], _size = new Vector2[4], _grid = new Vector2[4];
         private readonly Vector2[] _inMin = new Vector2[4], _inMax = new Vector2[4];
@@ -863,7 +923,7 @@ public sealed class NodeEditorLinkPointTests
 
         public bool MiniMap;
 
-        /// <summary>Whether points are editable (<see cref="NodesIO.EditableLinkPoints"/>).</summary>
+        /// <summary>Whether points are editable (<see cref="ImPatchIO.EditableLinkPoints"/>).</summary>
         public bool Editable;
 
         /// <summary>Whether links go in through imnodes' three-argument
@@ -891,11 +951,11 @@ public sealed class NodeEditorLinkPointTests
             NodeEditor.GetIO().HoldLinksOnClick = hold;
             NodeEditor.GetIO().LinkDetachWithModifierClick = ModifierKey.Ctrl;
             Editable = editable;
-            NodesStyle style = NodeEditor.GetStyle();
-            style.Colors[(int)NodesCol.Link] = LinkColour;
-            style.Colors[(int)NodesCol.LinkHovered] = HoveredColour;
-            style.Colors[(int)NodesCol.LinkSelected] = SelectedColour;
-            style.Colors[(int)NodesCol.MiniMapLink] = MiniMapLinkColour;
+            ImPatchStyle style = NodeEditor.GetStyle();
+            style.Colors[(int)ImPatchCol.Link] = LinkColour;
+            style.Colors[(int)ImPatchCol.LinkHovered] = HoveredColour;
+            style.Colors[(int)ImPatchCol.LinkSelected] = SelectedColour;
+            style.Colors[(int)ImPatchCol.MiniMapLink] = MiniMapLinkColour;
             for (int id = 1; id <= 3; id++)
             {
                 NodeEditor.SetNodeGridSpacePos(id, new Vector2(40 + 260 * (id - 1), 120));
@@ -970,8 +1030,8 @@ public sealed class NodeEditorLinkPointTests
         public void Snap(bool on)
         {
             MakeCurrent();
-            NodesStyle style = NodeEditor.GetStyle();
-            style.Flags = on ? style.Flags | NodesStyleFlags.GridSnapping : style.Flags & ~NodesStyleFlags.GridSnapping;
+            ImPatchStyle style = NodeEditor.GetStyle();
+            style.Flags = on ? style.Flags | ImPatchStyleFlags.GridSnapping : style.Flags & ~ImPatchStyleFlags.GridSnapping;
         }
 
         public Vector2 Pos(int id) => _pos[id];
@@ -996,7 +1056,7 @@ public sealed class NodeEditorLinkPointTests
         /// input.</summary>
         public Vector2 Middle(int link) => (OutPin(link) + InPin(link + 1)) * 0.5f;
 
-        private Vector2[] Knots(int link)
+        public Vector2[] Knots(int link)
         {
             var knots = new Vector2[Points[link].Count + 2];
             knots[0] = OutPin(link);

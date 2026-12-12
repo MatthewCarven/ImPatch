@@ -1,9 +1,8 @@
 using System.Numerics;
-using CSharpSynthRack.Nodes;
-using CSharpSynthRack.Tests.App;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// The library's two departures from imnodes (plan step N2, editor-design
@@ -413,7 +412,7 @@ public sealed class NodeEditorOverlapTests
         private static readonly Vector2 SpacerSize = new(140, 60);
 
         private readonly ImGuiContextPtr _gui;
-        private readonly NodesContext _nodes;
+        private readonly ImPatchContext _nodes;
         private readonly EditorContext _editor;
         private readonly bool[] _shown = new bool[MaxId];
         private readonly int[] _ids = new int[MaxId];

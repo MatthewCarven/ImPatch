@@ -2,11 +2,10 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
-using CSharpSynthRack.Nodes;
-using CSharpSynthRack.Tests.App;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// The port against what imnodes itself did (plan steps N1.2 to N1.5): a
@@ -53,7 +52,7 @@ namespace CSharpSynthRack.Tests.Nodes;
 /// list (<see cref="Fingerprint"/>), and the state as text.</para>
 /// <para>To change the port on purpose (a feature that draws links
 /// differently, say, or a new depth order), set
-/// <c>CSHARPSYNTHRACK_RERECORD_ORACLE=1</c> and run this test: it writes the
+/// <c>IMPATCH_RERECORD_ORACLE=1</c> and run this test: it writes the
 /// port's own recordings over the ones in the source tree, then fails, so a
 /// rerecording never passes unseen. Review the diff (the events and state
 /// should mostly stay put), commit it, and run again without the variable.
@@ -65,7 +64,7 @@ public class NodeEditorOracleTests
 {
     /// <summary>Set to 1 to write the port's recordings over the source
     /// tree's (see the remarks).</summary>
-    private const string RerecordVariable = "CSHARPSYNTHRACK_RERECORD_ORACLE";
+    private const string RerecordVariable = "IMPATCH_RERECORD_ORACLE";
 
     private static readonly Vector2 Display = new(800, 600);
     private static readonly Vector2 HostPos = new(20, 20);
@@ -148,39 +147,39 @@ public class NodeEditorOracleTests
 
     /// <summary>The styled variant's colours over imnodes' classic ones:
     /// hovered and selected nodes in colours of their own.</summary>
-    private static readonly (NodesCol Item, uint Colour)[] StyledColours =
+    private static readonly (ImPatchCol Item, uint Colour)[] StyledColours =
     [
-        (NodesCol.NodeBackgroundHovered, 0xFF504038),
-        (NodesCol.NodeBackgroundSelected, 0xFF385038),
-        (NodesCol.TitleBarHovered, 0xFFA05080),
-        (NodesCol.TitleBarSelected, 0xFF50A0C0),
+        (ImPatchCol.NodeBackgroundHovered, 0xFF504038),
+        (ImPatchCol.NodeBackgroundSelected, 0xFF385038),
+        (ImPatchCol.TitleBarHovered, 0xFFA05080),
+        (ImPatchCol.TitleBarSelected, 0xFF50A0C0),
     ];
 
     /// <summary>The styled variant's float style values, pushed in this
     /// order: the pin offset first, so a push that lands in another field
     /// shows.</summary>
-    private static readonly (NodesStyleVar Var, float Value)[] StyledFloats =
+    private static readonly (ImPatchStyleVar Var, float Value)[] StyledFloats =
     [
-        (NodesStyleVar.PinOffset, -2f),
-        (NodesStyleVar.GridSpacing, 32f),
-        (NodesStyleVar.NodeCornerRounding, 6f),
-        (NodesStyleVar.NodeBorderThickness, 2f),
-        (NodesStyleVar.LinkThickness, 3.5f),
-        (NodesStyleVar.LinkLineSegmentsPerLength, 0.08f),
-        (NodesStyleVar.LinkHoverDistance, 9f),
-        (NodesStyleVar.PinCircleRadius, 5f),
-        (NodesStyleVar.PinQuadSideLength, 8f),
-        (NodesStyleVar.PinTriangleSideLength, 10.5f),
-        (NodesStyleVar.PinLineThickness, 1.5f),
-        (NodesStyleVar.PinHoverRadius, 12f),
+        (ImPatchStyleVar.PinOffset, -2f),
+        (ImPatchStyleVar.GridSpacing, 32f),
+        (ImPatchStyleVar.NodeCornerRounding, 6f),
+        (ImPatchStyleVar.NodeBorderThickness, 2f),
+        (ImPatchStyleVar.LinkThickness, 3.5f),
+        (ImPatchStyleVar.LinkLineSegmentsPerLength, 0.08f),
+        (ImPatchStyleVar.LinkHoverDistance, 9f),
+        (ImPatchStyleVar.PinCircleRadius, 5f),
+        (ImPatchStyleVar.PinQuadSideLength, 8f),
+        (ImPatchStyleVar.PinTriangleSideLength, 10.5f),
+        (ImPatchStyleVar.PinLineThickness, 1.5f),
+        (ImPatchStyleVar.PinHoverRadius, 12f),
     ];
 
     /// <summary>The styled variant's vector style values.</summary>
-    private static readonly (NodesStyleVar Var, Vector2 Value)[] StyledVectors =
+    private static readonly (ImPatchStyleVar Var, Vector2 Value)[] StyledVectors =
     [
-        (NodesStyleVar.NodePadding, new Vector2(6f, 7f)),
-        (NodesStyleVar.MiniMapPadding, new Vector2(7f, 6f)),
-        (NodesStyleVar.MiniMapOffset, new Vector2(5f, 9f)),
+        (ImPatchStyleVar.NodePadding, new Vector2(6f, 7f)),
+        (ImPatchStyleVar.MiniMapPadding, new Vector2(7f, 6f)),
+        (ImPatchStyleVar.MiniMapOffset, new Vector2(5f, 9f)),
     ];
 
     /// <summary>The styled variant's panning at the start, which keeps the
@@ -256,7 +255,7 @@ public class NodeEditorOracleTests
 
         public abstract void SetNodeGridSpacePos(int id, Vector2 pos);
 
-        public abstract void PushColorStyle(NodesCol item, uint colour);
+        public abstract void PushColorStyle(ImPatchCol item, uint colour);
 
         public abstract void PopColorStyle();
 
@@ -330,10 +329,10 @@ public class NodeEditorOracleTests
                 if (!wasShown) SetNodeGridSpacePos(node.Id, node.Pos);
                 if (node.Coloured)
                 {
-                    PushColorStyle(NodesCol.TitleBar, 0xFF2020C0);
-                    PushColorStyle(NodesCol.NodeBackground, 0xFF303060);
-                    PushColorStyle(NodesCol.Pin, 0xFF00C0C0);
-                    PushColorStyle(NodesCol.PinHovered, 0xFF00FFFF);
+                    PushColorStyle(ImPatchCol.TitleBar, 0xFF2020C0);
+                    PushColorStyle(ImPatchCol.NodeBackground, 0xFF303060);
+                    PushColorStyle(ImPatchCol.Pin, 0xFF00C0C0);
+                    PushColorStyle(ImPatchCol.PinHovered, 0xFF00FFFF);
                 }
                 BeginNode(node.Id);
                 if (node.Title is not null)
@@ -396,9 +395,9 @@ public class NodeEditorOracleTests
                 bool coloured = cable.Start / 10 == 3;
                 if (coloured)
                 {
-                    PushColorStyle(NodesCol.Link, 0xC040C0FF);
-                    PushColorStyle(NodesCol.LinkHovered, 0xFF60E0FF);
-                    PushColorStyle(NodesCol.LinkSelected, 0xFFFFFFFF);
+                    PushColorStyle(ImPatchCol.Link, 0xC040C0FF);
+                    PushColorStyle(ImPatchCol.LinkHovered, 0xFF60E0FF);
+                    PushColorStyle(ImPatchCol.LinkSelected, 0xFFFFFFFF);
                 }
                 Link(cable.Id, cable.Start, cable.End);
                 if (coloured)
@@ -424,7 +423,7 @@ public class NodeEditorOracleTests
 
     private sealed class PortSide : Side
     {
-        private readonly NodesContext _nodes;
+        private readonly ImPatchContext _nodes;
         private readonly EditorContext _editor;
 
         // Cached, so passing it allocates nothing.
@@ -443,7 +442,7 @@ public class NodeEditorOracleTests
             if (variant == Variant.Snapping)
             {
                 var style = NodeEditor.GetStyle();
-                style.Flags = NodesStyleFlags.GridLines | NodesStyleFlags.GridLinesPrimary | NodesStyleFlags.GridSnapping;
+                style.Flags = ImPatchStyleFlags.GridLines | ImPatchStyleFlags.GridLinesPrimary | ImPatchStyleFlags.GridSnapping;
                 style.PinOffset = 3f;
                 style.LinkThickness = 2.5f;
                 style.LinkLineSegmentsPerLength = 0.05f;
@@ -456,7 +455,7 @@ public class NodeEditorOracleTests
             {
                 var style = NodeEditor.GetStyle();
                 NodeEditor.StyleColorsClassic(style);
-                style.Flags = NodesStyleFlags.NodeOutline | NodesStyleFlags.GridLines | NodesStyleFlags.GridLinesPrimary;
+                style.Flags = ImPatchStyleFlags.NodeOutline | ImPatchStyleFlags.GridLines | ImPatchStyleFlags.GridLinesPrimary;
                 foreach (var (item, colour) in StyledColours) style.Colors[(int)item] = colour;
                 foreach (var (v, value) in StyledFloats) NodeEditor.PushStyleVar(v, value);
                 foreach (var (v, value) in StyledVectors) NodeEditor.PushStyleVar(v, value);
@@ -482,7 +481,7 @@ public class NodeEditorOracleTests
 
         public override void SetNodeGridSpacePos(int id, Vector2 pos) => NodeEditor.SetNodeGridSpacePos(id, pos);
 
-        public override void PushColorStyle(NodesCol item, uint colour) => NodeEditor.PushColorStyle(item, colour);
+        public override void PushColorStyle(ImPatchCol item, uint colour) => NodeEditor.PushColorStyle(item, colour);
 
         public override void PopColorStyle() => NodeEditor.PopColorStyle();
 
@@ -728,7 +727,7 @@ public class NodeEditorOracleTests
         }
 
         /// <summary>A link's curve as the port works it out, and the style.</summary>
-        private (NodeEditor.CubicBezier Curve, NodesStyle Style) Curve(int outAttr, int inAttr)
+        private (NodeEditor.CubicBezier Curve, ImPatchStyle Style) Curve(int outAttr, int inAttr)
         {
             MakeCurrent();
             var pins = NodeEditor.Editor.Pins;
@@ -740,7 +739,7 @@ public class NodeEditorOracleTests
 
         /// <summary>Whether the mouse at <paramref name="m"/> would be over no
         /// pin and no node (with a pixel to spare).</summary>
-        private bool Clear(Vector2 m, NodesStyle style)
+        private bool Clear(Vector2 m, ImPatchStyle style)
         {
             var pins = NodeEditor.Editor.Pins;
             float reach = style.PinHoverRadius + 1;
@@ -1273,7 +1272,7 @@ public class NodeEditorOracleTests
     /// <summary>The recording's frames, its comment lines left out.</summary>
     private static string[] ReadRecording(string file)
     {
-        string path = TestPaths.Reference(Path.Combine("nodeoracle", file));
+        string path = TestData.Reference(Path.Combine("nodeoracle", file));
         Assert.True(File.Exists(path), $"no recording at {path}: set {RerecordVariable}=1 to make one from the port");
         return File.ReadAllLines(path).Where(l => l.Length > 0 && !l.StartsWith('#')).ToArray();
     }
@@ -1282,7 +1281,7 @@ public class NodeEditorOracleTests
     /// file's own path, for <see cref="RerecordVariable"/>.</summary>
     private static string RecordingInSource(string file, [CallerFilePath] string here = "")
     {
-        string dir = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "Reference", "nodeoracle"));
+        string dir = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "Reference", "nodeoracle"));
         Assert.True(Directory.Exists(dir), $"the source tree's recordings aren't at {dir}");
         return Path.Combine(dir, file);
     }

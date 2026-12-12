@@ -6,7 +6,7 @@
 using System.Numerics;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 public static partial class NodeEditor
 {
@@ -36,11 +36,11 @@ public static partial class NodeEditor
 
     private static void DrawGrid(EditorContext editor, Vector2 canvasSize)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Vector2 offset = editor.Panning;
-        uint lineColor = g.Style.Colors[(int)NodesCol.GridLine];
-        uint lineColorPrim = g.Style.Colors[(int)NodesCol.GridLinePrimary];
-        bool drawPrimary = (g.Style.Flags & NodesStyleFlags.GridLinesPrimary) != 0;
+        uint lineColor = g.Style.Colors[(int)ImPatchCol.GridLine];
+        uint lineColorPrim = g.Style.Colors[(int)ImPatchCol.GridLinePrimary];
+        bool drawPrimary = (g.Style.Flags & ImPatchStyleFlags.GridLinesPrimary) != 0;
 
         for (float x = FMod(offset.X, g.Style.GridSpacing); x < canvasSize.X; x += g.Style.GridSpacing)
         {
@@ -111,9 +111,9 @@ public static partial class NodeEditor
     {
         const int CircleNumSegments = 8;
 
-        NodesContext g = G;
+        ImPatchContext g = G;
         ImDrawListPtr drawList = g.CanvasDrawList;
-        NodesStyle style = g.Style;
+        ImPatchStyle style = g.Style;
         switch (pin.Shape)
         {
             case PinShape.Circle:
@@ -205,7 +205,7 @@ public static partial class NodeEditor
 
     private static void DrawNode(EditorContext editor, int nodeIdx)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         NodeData node = editor.Nodes.Pool[nodeIdx];
         ImGui.SetCursorPos(node.Origin + editor.Panning);
 
@@ -245,7 +245,7 @@ public static partial class NodeEditor
                     ImDrawFlags.RoundCornersTop);
             }
 
-            if ((g.Style.Flags & NodesStyleFlags.NodeOutline) != 0)
+            if ((g.Style.Flags & ImPatchStyleFlags.NodeOutline) != 0)
             {
                 drawList.AddRect(
                     node.Rect.Min,
@@ -270,7 +270,7 @@ public static partial class NodeEditor
 
     private static void DrawLink(EditorContext editor, int linkIdx)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         LinkData link = editor.Links.Pool[linkIdx];
 
         bool linkHovered =

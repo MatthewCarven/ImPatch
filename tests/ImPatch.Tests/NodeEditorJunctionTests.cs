@@ -1,10 +1,9 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using CSharpSynthRack.Nodes;
-using CSharpSynthRack.Tests.App;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// Junctions: branching links (plan step W6, editor-design §8), headless,
@@ -142,7 +141,7 @@ public sealed class NodeEditorJunctionTests
     }
 
     /// <summary>A dot is drawn where a branch hangs, over the trunk, in the
-    /// trunk's colour and <see cref="NodesStyle.JunctionDotRadius"/> across;
+    /// trunk's colour and <see cref="ImPatchStyle.JunctionDotRadius"/> across;
     /// the same point with no branch on it has none.</summary>
     [Fact]
     public void ADotIsDrawnWhereABranchHangs()
@@ -251,7 +250,7 @@ public sealed class NodeEditorJunctionTests
         Assert.InRange(bench.SpreadAcross(OutlineColour, dot, way, 12f), 6.9f, 8f);
     }
 
-    /// <summary>A bigger <see cref="NodesStyle.JunctionDotRadius"/> draws a
+    /// <summary>A bigger <see cref="ImPatchStyle.JunctionDotRadius"/> draws a
     /// bigger dot.</summary>
     [Fact]
     public void TheDotsRadiusIsTheStyles()
@@ -273,9 +272,9 @@ public sealed class NodeEditorJunctionTests
     {
         using var bench = new Bench();
         bench.MakeCurrent();
-        NodesStyle style = NodeEditor.GetStyle();
+        ImPatchStyle style = NodeEditor.GetStyle();
         float radius = style.JunctionDotRadius, thickness = style.LinkThickness;
-        NodeEditor.PushStyleVar(NodesStyleVar.JunctionDotRadius, 9f);
+        NodeEditor.PushStyleVar(ImPatchStyleVar.JunctionDotRadius, 9f);
         Assert.Equal((9f, thickness), (style.JunctionDotRadius, style.LinkThickness));
         NodeEditor.PopStyleVar();
         Assert.Equal((radius, thickness), (style.JunctionDotRadius, style.LinkThickness));
@@ -1267,7 +1266,7 @@ public sealed class NodeEditorJunctionTests
         private static readonly Vector2[] NodeGrid = [default, new(40, 60), new(420, 20), new(420, 280), new(180, 330)];
 
         private readonly ImGuiContextPtr _gui;
-        private readonly NodesContext _nodes;
+        private readonly ImPatchContext _nodes;
         private readonly EditorContext _editor;
         private readonly Vector2[] _pos = new Vector2[5], _size = new Vector2[5], _grid = new Vector2[5];
         private readonly Vector2[] _inMin = new Vector2[5], _inMax = new Vector2[5];
@@ -1315,14 +1314,14 @@ public sealed class NodeEditorJunctionTests
             NodeEditor.GetIO().LinkDetachWithModifierClick = ModifierKey.Ctrl;
             Hold = hold;
             Editable = editable;
-            NodesStyle style = NodeEditor.GetStyle();
-            style.Colors[(int)NodesCol.Link] = MadeColour;
-            style.Colors[(int)NodesCol.LinkHovered] = HoveredColour;
-            style.Colors[(int)NodesCol.LinkSelected] = SelectedColour;
-            style.Colors[(int)NodesCol.LinkOutline] = OutlineColour;
-            style.Colors[(int)NodesCol.LinkOutlineHovered] = OutlineColour;
-            style.Colors[(int)NodesCol.LinkOutlineSelected] = OutlineColour;
-            style.Colors[(int)NodesCol.MiniMapLink] = MiniMapLinkColour;
+            ImPatchStyle style = NodeEditor.GetStyle();
+            style.Colors[(int)ImPatchCol.Link] = MadeColour;
+            style.Colors[(int)ImPatchCol.LinkHovered] = HoveredColour;
+            style.Colors[(int)ImPatchCol.LinkSelected] = SelectedColour;
+            style.Colors[(int)ImPatchCol.LinkOutline] = OutlineColour;
+            style.Colors[(int)ImPatchCol.LinkOutlineHovered] = OutlineColour;
+            style.Colors[(int)ImPatchCol.LinkOutlineSelected] = OutlineColour;
+            style.Colors[(int)ImPatchCol.MiniMapLink] = MiniMapLinkColour;
             for (int id = 1; id <= 4; id++)
             {
                 NodeEditor.SetNodeGridSpacePos(id, NodeGrid[id]);
@@ -1516,7 +1515,7 @@ public sealed class NodeEditorJunctionTests
             io.AddKeyEvent(ImGuiKey.ModAlt, alt);
             io.AddKeyEvent(ImGuiKey.Escape, escape);
             ImGui.NewFrame();
-            NodesIO nodesIo = NodeEditor.GetIO();
+            ImPatchIO nodesIo = NodeEditor.GetIO();
             nodesIo.LooseLinkEnds = true;
             nodesIo.EditableLinkPoints = Editable;
             nodesIo.HoldLinksOnClick = Hold;
@@ -1627,8 +1626,8 @@ public sealed class NodeEditorJunctionTests
 
         private static void Submit(Cable cable)
         {
-            NodeEditor.PushColorStyle(NodesCol.Link, cable.Colour);
-            NodeEditor.PushStyleVar(NodesStyleVar.LinkOutlineThickness, cable.Outline);
+            NodeEditor.PushColorStyle(ImPatchCol.Link, cable.Colour);
+            NodeEditor.PushStyleVar(ImPatchStyleVar.LinkOutlineThickness, cable.Outline);
             ReadOnlySpan<Vector2> points = CollectionsMarshal.AsSpan(cable.Points);
             if (cable.End != -1)
             {

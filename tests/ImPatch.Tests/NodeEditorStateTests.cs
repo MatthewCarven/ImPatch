@@ -1,9 +1,8 @@
 using System.Numerics;
-using CSharpSynthRack.Nodes;
-using CSharpSynthRack.Tests.App;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// The node library's state, ported from imnodes (plan step N1.1): contexts
@@ -17,7 +16,7 @@ public class NodeEditorStateTests
 {
     /// <summary>Runs <paramref name="body"/> with a fresh current context, and
     /// leaves no context current after.</summary>
-    private static void WithContext(Action<NodesContext> body)
+    private static void WithContext(Action<ImPatchContext> body)
     {
         Assert.Null(NodeEditor.GetCurrentContext());
         var ctx = NodeEditor.CreateContext();
@@ -57,7 +56,7 @@ public class NodeEditorStateTests
     [Fact]
     public void TheStyleAndIoStartWithImnodesDefaults() => WithContext(_ =>
     {
-        NodesStyle s = NodeEditor.GetStyle();
+        ImPatchStyle s = NodeEditor.GetStyle();
         Assert.Equal(
             (24f, 4f, new Vector2(8, 8), 1f, 3f, 0.1f, 10f),
             (s.GridSpacing, s.NodeCornerRounding, s.NodePadding, s.NodeBorderThickness,
@@ -68,9 +67,9 @@ public class NodeEditorStateTests
                 s.PinHoverRadius, s.PinOffset, s.MiniMapPadding, s.MiniMapOffset));
         // The library's own: no link outline, as imnodes.
         Assert.Equal(0f, s.LinkOutlineThickness);
-        Assert.Equal(NodesStyleFlags.NodeOutline | NodesStyleFlags.GridLines, s.Flags);
+        Assert.Equal(ImPatchStyleFlags.NodeOutline | ImPatchStyleFlags.GridLines, s.Flags);
 
-        NodesIO io = NodeEditor.GetIO();
+        ImPatchIO io = NodeEditor.GetIO();
         Assert.Equal(
             (ModifierKey.None, ModifierKey.None, ModifierKey.None, ImGuiMouseButton.Middle, 1000f),
             (io.EmulateThreeButtonMouse, io.LinkDetachWithModifierClick, io.MultipleSelectModifier,
@@ -88,30 +87,30 @@ public class NodeEditorStateTests
         // label texts (plan step W7), white on this preset's blue tags, and
         // the pin tags' near-black outline.
         Assert.Equal(35, c.Length);
-        Assert.Equal(NodesCol.MiniMapCanvasOutline + 1, NodesCol.LinkOutline);
-        Assert.Equal(NodesCol.LinkOutline + 1, NodesCol.LinkOutlineHovered);
-        Assert.Equal(NodesCol.LinkOutline + 2, NodesCol.LinkOutlineSelected);
-        Assert.Equal(NodesCol.LinkOutlineSelected + 1, NodesCol.LinkLabelText);
-        Assert.Equal(NodesCol.LinkLabelText + 1, NodesCol.PinLabelText);
-        Assert.Equal(NodesCol.PinLabelText + 1, NodesCol.PinLabelOutline);
-        Assert.Equal(0xC8C8C8C8u, c[(int)NodesCol.LinkOutline]);
-        Assert.Equal(0xC8C8C8C8u, c[(int)NodesCol.LinkOutlineHovered]);
-        Assert.Equal(0xC8C8C8C8u, c[(int)NodesCol.LinkOutlineSelected]);
-        Assert.Equal(0xFFFFFFFFu, c[(int)NodesCol.LinkLabelText]);
-        Assert.Equal(0xFFFFFFFFu, c[(int)NodesCol.PinLabelText]);
-        Assert.Equal(0xFF141414u, c[(int)NodesCol.PinLabelOutline]);
-        Assert.Equal(0xFF323232u, c[(int)NodesCol.NodeBackground]);
-        Assert.Equal(0xFF7A4A29u, c[(int)NodesCol.TitleBar]);
-        Assert.Equal(0xC8E0853Du, c[(int)NodesCol.Link]);
-        Assert.Equal(0xB4FA9635u, c[(int)NodesCol.Pin]);
-        Assert.Equal(0xC8322828u, c[(int)NodesCol.GridBackground]);
-        Assert.Equal(0xC8C8C8C8u, c[(int)NodesCol.MiniMapCanvasOutline]);
-        Assert.Equal(c[(int)NodesCol.Link], c[(int)NodesCol.MiniMapLink]);
-        Assert.Equal(c[(int)NodesCol.MiniMapNodeBackgroundHovered], c[(int)NodesCol.MiniMapNodeBackgroundSelected]);
+        Assert.Equal(ImPatchCol.MiniMapCanvasOutline + 1, ImPatchCol.LinkOutline);
+        Assert.Equal(ImPatchCol.LinkOutline + 1, ImPatchCol.LinkOutlineHovered);
+        Assert.Equal(ImPatchCol.LinkOutline + 2, ImPatchCol.LinkOutlineSelected);
+        Assert.Equal(ImPatchCol.LinkOutlineSelected + 1, ImPatchCol.LinkLabelText);
+        Assert.Equal(ImPatchCol.LinkLabelText + 1, ImPatchCol.PinLabelText);
+        Assert.Equal(ImPatchCol.PinLabelText + 1, ImPatchCol.PinLabelOutline);
+        Assert.Equal(0xC8C8C8C8u, c[(int)ImPatchCol.LinkOutline]);
+        Assert.Equal(0xC8C8C8C8u, c[(int)ImPatchCol.LinkOutlineHovered]);
+        Assert.Equal(0xC8C8C8C8u, c[(int)ImPatchCol.LinkOutlineSelected]);
+        Assert.Equal(0xFFFFFFFFu, c[(int)ImPatchCol.LinkLabelText]);
+        Assert.Equal(0xFFFFFFFFu, c[(int)ImPatchCol.PinLabelText]);
+        Assert.Equal(0xFF141414u, c[(int)ImPatchCol.PinLabelOutline]);
+        Assert.Equal(0xFF323232u, c[(int)ImPatchCol.NodeBackground]);
+        Assert.Equal(0xFF7A4A29u, c[(int)ImPatchCol.TitleBar]);
+        Assert.Equal(0xC8E0853Du, c[(int)ImPatchCol.Link]);
+        Assert.Equal(0xB4FA9635u, c[(int)ImPatchCol.Pin]);
+        Assert.Equal(0xC8322828u, c[(int)ImPatchCol.GridBackground]);
+        Assert.Equal(0xC8C8C8C8u, c[(int)ImPatchCol.MiniMapCanvasOutline]);
+        Assert.Equal(c[(int)ImPatchCol.Link], c[(int)ImPatchCol.MiniMapLink]);
+        Assert.Equal(c[(int)ImPatchCol.MiniMapNodeBackgroundHovered], c[(int)ImPatchCol.MiniMapNodeBackgroundSelected]);
         Assert.DoesNotContain(0u, c);
 
         // A style of one's own starts with no colours.
-        Assert.All(new NodesStyle().Colors, x => Assert.Equal(0u, x));
+        Assert.All(new ImPatchStyle().Colors, x => Assert.Equal(0u, x));
     });
 
     /// <summary>imnodes' classic and light presets read the minimap's hovered
@@ -119,36 +118,36 @@ public class NodeEditorStateTests
     [Fact]
     public void TheClassicAndLightPresetsLeaveTheMinimapHoverColour() => WithContext(_ =>
     {
-        var style = new NodesStyle();
-        style.Colors[(int)NodesCol.MiniMapNodeBackgroundHovered] = 0x12345678;
+        var style = new ImPatchStyle();
+        style.Colors[(int)ImPatchCol.MiniMapNodeBackgroundHovered] = 0x12345678;
         NodeEditor.StyleColorsClassic(style);
-        Assert.Equal(0x12345678u, style.Colors[(int)NodesCol.MiniMapNodeBackgroundHovered]);
-        Assert.Equal(0xFFF0C8C8u, style.Colors[(int)NodesCol.MiniMapNodeBackgroundSelected]);
-        Assert.Equal(0x64FFFFFFu, style.Colors[(int)NodesCol.MiniMapLink]);
+        Assert.Equal(0x12345678u, style.Colors[(int)ImPatchCol.MiniMapNodeBackgroundHovered]);
+        Assert.Equal(0xFFF0C8C8u, style.Colors[(int)ImPatchCol.MiniMapNodeBackgroundSelected]);
+        Assert.Equal(0x64FFFFFFu, style.Colors[(int)ImPatchCol.MiniMapLink]);
         // The link outline, the library's own: light on the classic preset's
         // dark canvas, dark on the light preset's light one.
-        Assert.Equal(0xC8C8C8C8u, style.Colors[(int)NodesCol.LinkOutline]);
-        Assert.Equal(0xC8C8C8C8u, style.Colors[(int)NodesCol.LinkOutlineHovered]);
-        Assert.Equal(0xC8C8C8C8u, style.Colors[(int)NodesCol.LinkOutlineSelected]);
+        Assert.Equal(0xC8C8C8C8u, style.Colors[(int)ImPatchCol.LinkOutline]);
+        Assert.Equal(0xC8C8C8C8u, style.Colors[(int)ImPatchCol.LinkOutlineHovered]);
+        Assert.Equal(0xC8C8C8C8u, style.Colors[(int)ImPatchCol.LinkOutlineSelected]);
         // The label texts (plan step W7): white on the classic preset, dark
         // grey on the light one's pale tags; the pin tags' outline
         // near-black, white on the light one.
-        Assert.Equal(0xFFFFFFFFu, style.Colors[(int)NodesCol.LinkLabelText]);
-        Assert.Equal(0xFFFFFFFFu, style.Colors[(int)NodesCol.PinLabelText]);
-        Assert.Equal(0xFF141414u, style.Colors[(int)NodesCol.PinLabelOutline]);
+        Assert.Equal(0xFFFFFFFFu, style.Colors[(int)ImPatchCol.LinkLabelText]);
+        Assert.Equal(0xFFFFFFFFu, style.Colors[(int)ImPatchCol.PinLabelText]);
+        Assert.Equal(0xFF141414u, style.Colors[(int)ImPatchCol.PinLabelOutline]);
         NodeEditor.StyleColorsLight(style);
-        Assert.Equal(0x12345678u, style.Colors[(int)NodesCol.MiniMapNodeBackgroundHovered]);
-        Assert.Equal(0xFFE1E1E1u, style.Colors[(int)NodesCol.GridBackground]);
-        Assert.Equal(0xC83C3C3Cu, style.Colors[(int)NodesCol.LinkOutline]);
-        Assert.Equal(0xC83C3C3Cu, style.Colors[(int)NodesCol.LinkOutlineHovered]);
-        Assert.Equal(0xC83C3C3Cu, style.Colors[(int)NodesCol.LinkOutlineSelected]);
-        Assert.Equal(0xFF1E1E1Eu, style.Colors[(int)NodesCol.LinkLabelText]);
-        Assert.Equal(0xFF1E1E1Eu, style.Colors[(int)NodesCol.PinLabelText]);
-        Assert.Equal(0xFFFFFFFFu, style.Colors[(int)NodesCol.PinLabelOutline]);
+        Assert.Equal(0x12345678u, style.Colors[(int)ImPatchCol.MiniMapNodeBackgroundHovered]);
+        Assert.Equal(0xFFE1E1E1u, style.Colors[(int)ImPatchCol.GridBackground]);
+        Assert.Equal(0xC83C3C3Cu, style.Colors[(int)ImPatchCol.LinkOutline]);
+        Assert.Equal(0xC83C3C3Cu, style.Colors[(int)ImPatchCol.LinkOutlineHovered]);
+        Assert.Equal(0xC83C3C3Cu, style.Colors[(int)ImPatchCol.LinkOutlineSelected]);
+        Assert.Equal(0xFF1E1E1Eu, style.Colors[(int)ImPatchCol.LinkLabelText]);
+        Assert.Equal(0xFF1E1E1Eu, style.Colors[(int)ImPatchCol.PinLabelText]);
+        Assert.Equal(0xFFFFFFFFu, style.Colors[(int)ImPatchCol.PinLabelOutline]);
 
         // The current style is the default destination.
         NodeEditor.StyleColorsLight();
-        Assert.Equal(0xFFE1E1E1u, NodeEditor.GetStyle().Colors[(int)NodesCol.GridBackground]);
+        Assert.Equal(0xFFE1E1E1u, NodeEditor.GetStyle().Colors[(int)ImPatchCol.GridBackground]);
     });
 
     /// <summary>The labels' style values (plan step W7): the font size 0
@@ -157,7 +156,7 @@ public class NodeEditorStateTests
     [Fact]
     public void TheLabelStyleValuesHaveTheirDefaults() => WithContext(_ =>
     {
-        var style = new NodesStyle();
+        var style = new ImPatchStyle();
         Assert.Equal(0f, style.LabelFontSize);
         Assert.Equal(new Vector2(3f, 1f), style.LabelPadding);
         Assert.Equal(8f, style.PinLabelOffset);
@@ -168,40 +167,40 @@ public class NodeEditorStateTests
     public void PushedColoursComeBackInReverseOrder() => WithContext(_ =>
     {
         uint[] c = NodeEditor.GetStyle().Colors;
-        uint link = c[(int)NodesCol.Link];
-        NodeEditor.PushColorStyle(NodesCol.Link, 1);
-        NodeEditor.PushColorStyle(NodesCol.Pin, 2);
-        NodeEditor.PushColorStyle(NodesCol.Link, 3);
-        Assert.Equal((3u, 2u), (c[(int)NodesCol.Link], c[(int)NodesCol.Pin]));
+        uint link = c[(int)ImPatchCol.Link];
+        NodeEditor.PushColorStyle(ImPatchCol.Link, 1);
+        NodeEditor.PushColorStyle(ImPatchCol.Pin, 2);
+        NodeEditor.PushColorStyle(ImPatchCol.Link, 3);
+        Assert.Equal((3u, 2u), (c[(int)ImPatchCol.Link], c[(int)ImPatchCol.Pin]));
         NodeEditor.PopColorStyle();
-        Assert.Equal(1u, c[(int)NodesCol.Link]);
+        Assert.Equal(1u, c[(int)ImPatchCol.Link]);
         NodeEditor.PopColorStyle();
         NodeEditor.PopColorStyle();
-        Assert.Equal(link, c[(int)NodesCol.Link]);
-        Assert.Equal(0xB4FA9635u, c[(int)NodesCol.Pin]);
+        Assert.Equal(link, c[(int)ImPatchCol.Link]);
+        Assert.Equal(0xB4FA9635u, c[(int)ImPatchCol.Pin]);
     });
 
     [Fact]
     public void PushedStyleValuesComeBack() => WithContext(_ =>
     {
-        NodesStyle s = NodeEditor.GetStyle();
-        NodeEditor.PushStyleVar(NodesStyleVar.LinkThickness, 7f);
-        NodeEditor.PushStyleVar(NodesStyleVar.NodePadding, new Vector2(1, 2));
-        NodeEditor.PushStyleVar(NodesStyleVar.PinOffset, -3f);
+        ImPatchStyle s = NodeEditor.GetStyle();
+        NodeEditor.PushStyleVar(ImPatchStyleVar.LinkThickness, 7f);
+        NodeEditor.PushStyleVar(ImPatchStyleVar.NodePadding, new Vector2(1, 2));
+        NodeEditor.PushStyleVar(ImPatchStyleVar.PinOffset, -3f);
         Assert.Equal((7f, new Vector2(1, 2), -3f), (s.LinkThickness, s.NodePadding, s.PinOffset));
         NodeEditor.PopStyleVar();
         Assert.Equal(0f, s.PinOffset);
         NodeEditor.PopStyleVar(2);
         Assert.Equal((3f, new Vector2(8, 8)), (s.LinkThickness, s.NodePadding));
-        NodeEditor.PushStyleVar(NodesStyleVar.LinkOutlineThickness, 1.5f);
+        NodeEditor.PushStyleVar(ImPatchStyleVar.LinkOutlineThickness, 1.5f);
         Assert.Equal(1.5f, s.LinkOutlineThickness);
         NodeEditor.PopStyleVar();
         Assert.Equal(0f, s.LinkOutlineThickness);
 
         // Every variable has a home of the right kind.
-        for (var v = NodesStyleVar.GridSpacing; v < NodesStyleVar.Count; v++)
+        for (var v = ImPatchStyleVar.GridSpacing; v < ImPatchStyleVar.Count; v++)
         {
-            bool vector = v is NodesStyleVar.NodePadding or NodesStyleVar.MiniMapPadding or NodesStyleVar.MiniMapOffset;
+            bool vector = v is ImPatchStyleVar.NodePadding or ImPatchStyleVar.MiniMapPadding or ImPatchStyleVar.MiniMapOffset;
             s.FloatVar(v, out bool isFloat);
             s.VectorVar(v, out bool isVector);
             Assert.Equal((!vector, vector), (isFloat, isVector));
@@ -214,9 +213,9 @@ public class NodeEditorStateTests
     [Fact]
     public void PushingTheWrongKindOfValueThrowsInDebug() => WithContext(_ =>
     {
-        NodesStyle s = NodeEditor.GetStyle();
-        Assert.Throws<InvalidOperationException>(() => NodeEditor.PushStyleVar(NodesStyleVar.NodePadding, 1f));
-        Assert.Throws<InvalidOperationException>(() => NodeEditor.PushStyleVar(NodesStyleVar.GridSpacing, Vector2.One));
+        ImPatchStyle s = NodeEditor.GetStyle();
+        Assert.Throws<InvalidOperationException>(() => NodeEditor.PushStyleVar(ImPatchStyleVar.NodePadding, 1f));
+        Assert.Throws<InvalidOperationException>(() => NodeEditor.PushStyleVar(ImPatchStyleVar.GridSpacing, Vector2.One));
         Assert.Equal((new Vector2(8, 8), 24f), (s.NodePadding, s.GridSpacing));
         Assert.Throws<InvalidOperationException>(() => NodeEditor.PopStyleVar());
         Assert.Throws<InvalidOperationException>(NodeEditor.PopColorStyle);
@@ -276,7 +275,7 @@ public class NodeEditorStateTests
         NodeEditor.SnapNodeToGrid(1);
         Assert.Equal(new Vector2(x, y), NodeEditor.GetNodeGridSpacePos(1));
 
-        NodeEditor.GetStyle().Flags |= NodesStyleFlags.GridSnapping;
+        NodeEditor.GetStyle().Flags |= ImPatchStyleFlags.GridSnapping;
         NodeEditor.SnapNodeToGrid(1);
         Assert.Equal(new Vector2(sx, sy), NodeEditor.GetNodeGridSpacePos(1));
     });

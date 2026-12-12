@@ -10,7 +10,7 @@
 using System.Numerics;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 public static unsafe partial class NodeEditor
 {
@@ -71,7 +71,7 @@ public static unsafe partial class NodeEditor
     /// </summary>
     private static void HoldTheMouseOverNodesBelow(EditorContext editor, int nodeIdx)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         ObjectPool<NodeData> nodes = editor.Nodes;
         NodeData node = nodes.Pool[nodeIdx];
         Vector2 mouse = g.MousePos;

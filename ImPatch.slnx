@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ImPatch/ImPatch.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ImPatch.Tests/ImPatch.Tests.csproj" />
+  </Folder>
+</Solution>

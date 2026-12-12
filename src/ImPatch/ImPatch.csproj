@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ImPatch: a node editor for Dear ImGui in C#, drawing through
+       Hexa.NET.ImGui. It began as a port of imnodes (MIT, LICENSE-imnodes.md
+       beside this file) and adds cable features of its own (README.md). It
+       knows nothing of any app's data: the app keeps its nodes and links and
+       submits them each frame, in immediate-mode style. -->
+  <PropertyGroup>
+    <RootNamespace>ImPatch</RootNamespace>
+    <!-- imnodes reorders ImGui's draw channels inside the draw list's
+         splitter, which C# reaches through raw pointers. That ties the
+         library to Hexa.NET.ImGui's struct layouts: pin its version, and
+         rerun the tests after any update. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Hexa.NET.ImGui" Version="2.2.9" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ImPatch.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="LICENSE-imnodes.md" />
+  </ItemGroup>
+
+</Project>

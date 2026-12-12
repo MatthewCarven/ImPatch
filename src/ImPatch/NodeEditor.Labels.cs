@@ -11,17 +11,17 @@
 // whatever way the curve runs. So it never sits on a bend point or a dot,
 // and on a cable bent round a sharp corner it sits half way along a piece,
 // not on the corner. It is in the link's colour for its state, over the
-// link's outline, with its text in NodesCol.LinkLabelText, and keeps its
-// size in screen pixels at any zoom (NodesStyle.LabelFontSize). A pin's tag
+// link's outline, with its text in ImPatchCol.LinkLabelText, and keeps its
+// size in screen pixels at any zoom (ImPatchStyle.LabelFontSize). A pin's tag
 // sits beside the pin, on the side away from its node, in the pin's colour
-// for its state, over an outline (NodesCol.PinLabelOutline) that keeps it
+// for its state, over an outline (ImPatchCol.PinLabelOutline) that keeps it
 // apart from the links leaving the pin. Labels take no mouse: a press on one reaches what is under
 // it.
 
 using System.Numerics;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 public static partial class NodeEditor
 {
@@ -37,7 +37,7 @@ public static partial class NodeEditor
     /// </summary>
     public static void SetNextLinkLabel(string? text)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.Editor, "SetNextLinkLabel outside BeginNodeEditor (or inside a node)");
         g.NextLinkLabel = string.IsNullOrEmpty(text) ? null : text;
     }
@@ -51,7 +51,7 @@ public static partial class NodeEditor
     /// </summary>
     public static void SetNextPinLabel(string? text)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.Node, "SetNextPinLabel outside a node (or inside an attribute)");
         g.NextPinLabel = string.IsNullOrEmpty(text) ? null : text;
     }
@@ -89,20 +89,20 @@ public static partial class NodeEditor
 
     private static void TakeLinkLabel(LinkData link)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         link.Label = g.NextLinkLabel;
         g.NextLinkLabel = null;
-        link.LabelTextColor = g.Style.Colors[(int)NodesCol.LinkLabelText];
+        link.LabelTextColor = g.Style.Colors[(int)ImPatchCol.LinkLabelText];
         link.LabelDrawn = false;
     }
 
     private static void TakePinLabel(PinData pin)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         pin.Label = g.NextPinLabel;
         g.NextPinLabel = null;
-        pin.LabelTextColor = g.Style.Colors[(int)NodesCol.PinLabelText];
-        pin.LabelOutlineColor = g.Style.Colors[(int)NodesCol.PinLabelOutline];
+        pin.LabelTextColor = g.Style.Colors[(int)ImPatchCol.PinLabelText];
+        pin.LabelOutlineColor = g.Style.Colors[(int)ImPatchCol.PinLabelOutline];
         pin.LabelDrawn = false;
     }
 
@@ -184,7 +184,7 @@ public static partial class NodeEditor
     }
 
     /// <summary>A label's tag for this text: as wide and tall as the text at
-    /// the labels' font size plus <see cref="NodesStyle.LabelPadding"/> each
+    /// the labels' font size plus <see cref="ImPatchStyle.LabelPadding"/> each
     /// side.</summary>
     private static Vector2 LabelTagSize(string text) =>
         ImGui.CalcTextSizeA(ImGui.GetFont(), LabelFontSize(), float.MaxValue, 0f, text) + 2f * G.Style.LabelPadding;
@@ -239,10 +239,10 @@ public static partial class NodeEditor
     }
 
     /// <summary>A pin's label tag, if it has one: beside the pin,
-    /// <see cref="NodesStyle.PinLabelOffset"/> from its centre on the side
+    /// <see cref="ImPatchStyle.PinLabelOffset"/> from its centre on the side
     /// away from its node (right of an output, left of an input), centred on
     /// its line, in <paramref name="pinColor"/>, the pin's colour for its
-    /// state, over its outline (<see cref="NodesStyle.PinLabelOutlineThickness"/>
+    /// state, over its outline (<see cref="ImPatchStyle.PinLabelOutlineThickness"/>
     /// each side), which keeps it apart from the links leaving the
     /// pin.</summary>
     private static void DrawPinLabel(PinData pin, uint pinColor)

@@ -1,7 +1,7 @@
 using System.Numerics;
-using CSharpSynthRack.Nodes;
+using ImPatch;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// The node library's object pools, as imnodes keeps them

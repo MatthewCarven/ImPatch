@@ -1,7 +1,7 @@
 // Not from imnodes: bend points on links (plan step W4,
 // docs/cimnodes-replacement-plan.md §7; a departure from imnodes, editor-design
 // §8). The app passes a link's points with Link each frame, and the curve
-// passes through them; with NodesIO.EditableLinkPoints on, the user adds,
+// passes through them; with ImPatchIO.EditableLinkPoints on, the user adds,
 // drags and removes them, and the library reports each edit for the app to
 // make. The library keeps no points of its own between frames.
 //
@@ -17,7 +17,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 public static partial class NodeEditor
 {
@@ -26,7 +26,7 @@ public static partial class NodeEditor
     private static readonly Vector2 Level = new(1f, 0f);
 
     /// <summary>
-    /// This frame's edits to links' bend points (<see cref="NodesIO.EditableLinkPoints"/>),
+    /// This frame's edits to links' bend points (<see cref="ImPatchIO.EditableLinkPoints"/>),
     /// in the order they were made: at most one added or removed point, the
     /// moves of a dragged point, or the moves of the points carried by a node
     /// drag. The app makes them to its own copy, in order, and passes the
@@ -36,23 +36,48 @@ public static partial class NodeEditor
     /// </summary>
     public static ReadOnlySpan<LinkPointEdit> GetLinkPointEdits()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         return CollectionsMarshal.AsSpan(g.LinkPointEdits);
     }
 
     /// <summary>Whether the mouse is over a link's bend point
-    /// (<see cref="NodesIO.EditableLinkPoints"/> on), and which: the link,
+    /// (<see cref="ImPatchIO.EditableLinkPoints"/> on), and which: the link,
     /// which is hovered too, and the point's index from its output end. Call
     /// after <see cref="EndNodeEditor"/>. Not in imnodes.</summary>
     public static bool IsLinkPointHovered(out int linkId, out int pointIndex)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.None, "call after EndNodeEditor");
         bool hovered = g.HoveredLinkPointIdx != -1 && g.HoveredLinkIdx != -1;
         linkId = hovered ? Editor.Links.Pool[g.HoveredLinkIdx].Id : 0;
         pointIndex = hovered ? g.HoveredLinkPointIdx : 0;
         return hovered;
+    }
+
+    /// <summary>
+    /// A point on a link's curve at rest: <paramref name="t"/> of the way (0
+    /// to 1, by the curve's parameter) along piece <paramref name="piece"/> of
+    /// the curve through <paramref name="knots"/> (a link's output pin, its
+    /// bend points from the output end, and its input pin or free end), as
+    /// the library draws a link that leaves its pin level, hangs by
+    /// <paramref name="slack"/> (<see cref="ImPatchStyle.LinkSlack"/>) and
+    /// isn't swinging. Piece 0 runs from the first knot to the second. The
+    /// knots may be in screen or grid space, since the shape is the same in
+    /// both. With two knots and no slack, it is imnodes' own curve. Needs no
+    /// context. An app can use it to place things on a link, and tests to
+    /// find one. Plan step W10; not in imnodes.
+    /// </summary>
+    public static Vector2 GetLinkCurvePoint(ReadOnlySpan<Vector2> knots, int piece, float t, float slack = 0f)
+    {
+        if (knots.Length < 2)
+        {
+            throw new ArgumentException("a link's curve needs at least two knots", nameof(knots));
+        }
+        ArgumentOutOfRangeException.ThrowIfNegative(piece);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(piece, knots.Length - 1);
+        CubicBezier curve = GetLinkPiece(knots, piece, 1f, Level, slack);
+        return EvalCurve(curve, t);
     }
 
     // ----- the curve
@@ -232,7 +257,7 @@ public static partial class NodeEditor
     }
 
     /// <summary>A link's bend points, as filled circles in the link's colour
-    /// for its state over its outline, <see cref="NodesStyle.LinkPointRadius"/>
+    /// for its state over its outline, <see cref="ImPatchStyle.LinkPointRadius"/>
     /// across, the one at <paramref name="bigPoint"/> (hovered or dragged)
     /// half as large again.</summary>
     private static void DrawLinkPoints(
@@ -261,7 +286,7 @@ public static partial class NodeEditor
         EditorContext editor, int linkIdx, PinData startPin, PinData endPin, bool hovered, bool selected,
         uint color, uint outlineColor)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         LinkData link = editor.Links.Pool[linkIdx];
         Span<Vector2> knots = LinkKnots(editor, startPin.Pos, endPin.Pos, startPin.Type, link.Points);
         Vector2 startWay = HangFromJunction(editor, link, knots);
@@ -276,7 +301,7 @@ public static partial class NodeEditor
     private static void DrawLinkPointsWhileShown(
         EditorContext editor, int linkIdx, bool hovered, bool selected, uint color, uint outlineColor)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         LinkData link = editor.Links.Pool[linkIdx];
         if (!g.Io.EditableLinkPoints)
         {
@@ -299,18 +324,18 @@ public static partial class NodeEditor
 
     /// <summary>
     /// With points editable, the nearest bend point of any link within
-    /// <see cref="NodesStyle.LinkPointHoverRadius"/> of the mouse, and with
+    /// <see cref="ImPatchStyle.LinkPointHoverRadius"/> of the mouse, and with
     /// loose ends on (plan step W5), the nearest loose link's plug within
-    /// <see cref="NodesStyle.LooseEndHoverRadius"/> of its free end, the
+    /// <see cref="ImPatchStyle.LooseEndHoverRadius"/> of its free end, the
     /// nearer of the two winning: its link's slot (or -1), and a point's
     /// index in <paramref name="pointIdx"/> (or -1; a plug sets
-    /// <see cref="NodesContext.HoveredLooseEnd"/> instead). Called when no
+    /// <see cref="ImPatchContext.HoveredLooseEnd"/> instead). Called when no
     /// pin and no node is hovered, before the links' curves are tested: a
     /// point or a plug takes the mouse before any link's curve.
     /// </summary>
     private static int ResolveHoveredLinkPoint(EditorContext editor, out int pointIdx)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         pointIdx = -1;
         bool points = g.Io.EditableLinkPoints, plugs = g.Io.LooseLinkEnds;
         if (!points && !plugs)
@@ -407,7 +432,7 @@ public static partial class NodeEditor
     private static void NearestPlaceOnLink(
         ReadOnlySpan<Vector2> knots, Vector2 startWay, LinkHang hang, out int nearestPiece, out Vector2 nearest)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         nearestPiece = 0;
         nearest = knots[0];
         float smallest = float.MaxValue;
@@ -447,7 +472,7 @@ public static partial class NodeEditor
     /// </summary>
     private static void UpdateLinkPointDrag(EditorContext editor)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         ref LinkPointDragState drag = ref editor.ClickInteraction.LinkPoint;
         if (!g.LeftMouseClicked &&
             (!editor.Links.InUse[drag.LinkIdx] || drag.PointIdx >= editor.Links.Pool[drag.LinkIdx].Points.Count))
@@ -456,7 +481,7 @@ public static partial class NodeEditor
             return;
         }
 
-        bool shouldMove = (g.Style.Flags & NodesStyleFlags.GridSnapping) == 0 ||
+        bool shouldMove = (g.Style.Flags & ImPatchStyleFlags.GridSnapping) == 0 ||
             ImGui.GetIO().MouseDragMaxDistanceSqr[0] > 5.0;
         Vector2 position = shouldMove
             ? SnapOriginToGrid(drag.StartPosition + (ScreenSpaceToGridSpace(editor, g.MousePos) - drag.StartMouse))
@@ -483,7 +508,7 @@ public static partial class NodeEditor
     /// </summary>
     private static void TranslateLinkPointsWithNodes(EditorContext editor)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         ObjectPool<LinkData> links = editor.Links;
         for (int linkIdx = 0; linkIdx < links.Pool.Count; ++linkIdx)
         {

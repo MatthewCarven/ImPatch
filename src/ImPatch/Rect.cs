@@ -5,7 +5,7 @@
 using System.Diagnostics;
 using System.Numerics;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 /// <summary>
 /// A rectangle with the semantics of Dear ImGui's <c>ImRect</c>, which imnodes

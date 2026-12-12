@@ -5,13 +5,13 @@
 
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Nodes;
+namespace ImPatch;
 
 public static partial class NodeEditor
 {
     private static void DrawListSet(ImDrawListPtr windowDrawList)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         g.CanvasDrawList = windowDrawList;
         g.NodeIdxToSubmissionIdx.Clear();
         g.NodeIdxSubmissionOrder.Clear();
@@ -38,7 +38,7 @@ public static partial class NodeEditor
 
     private static void DrawListAddNode(int nodeIdx)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         g.NodeIdxToSubmissionIdx[nodeIdx] = g.NodeIdxSubmissionOrder.Count;
         g.NodeIdxSubmissionOrder.Add(nodeIdx);
         DrawListChannels.Grow(g.CanvasDrawList, 2);
@@ -68,14 +68,14 @@ public static partial class NodeEditor
 
     private static void DrawListActivateCurrentNodeForeground()
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         int foregroundChannelIdx = DrawListSubmissionIdxToForegroundChannelIdx(g.NodeIdxSubmissionOrder.Count - 1);
         DrawListChannels.SetCurrent(g.CanvasDrawList, foregroundChannelIdx);
     }
 
     private static void DrawListActivateNodeBackground(int nodeIdx)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         int submissionIdx = g.NodeIdxToSubmissionIdx.TryGetValue(nodeIdx, out int found) ? found : -1;
         // There is a discrepancy in the submitted node count and the rendered node count! Did you call
         // one of the following functions
@@ -108,7 +108,7 @@ public static partial class NodeEditor
     /// order whatever order they were submitted in.</summary>
     private static void DrawListSortChannelsByDepth(List<int> nodeIdxDepthOrder)
     {
-        NodesContext g = G;
+        ImPatchContext g = G;
         if (g.NodeIdxToSubmissionIdx.Count < 2)
         {
             return;

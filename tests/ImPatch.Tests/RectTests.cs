@@ -1,8 +1,8 @@
 using System.Numerics;
-using CSharpSynthRack.Nodes;
+using ImPatch;
 using Hexa.NET.ImGui;
 
-namespace CSharpSynthRack.Tests.Nodes;
+namespace ImPatch.Tests;
 
 /// <summary>
 /// The node library's <c>Rect</c> against Dear ImGui's own <c>ImRect</c>,
