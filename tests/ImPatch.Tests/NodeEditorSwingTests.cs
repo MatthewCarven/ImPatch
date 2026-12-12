@@ -461,6 +461,184 @@ public sealed class NodeEditorSwingTests
         Assert.True(most > 5f, $"it swung only {most} px");
     }
 
+    // ----- its feel, and what wakes it -----
+
+    /// <summary>
+    /// It swings in about its period (<see cref="NodesStyle.LinkSwingPeriod"/>,
+    /// 0.8 s; a little less, as its spacing stiffens it): with node 2 moved
+    /// down, its middle swings across the still curve and back in about 40
+    /// frames of 1/60 s, and with the period doubled in nearly twice as many.
+    /// (A sideways move mostly sets the rope's length ringing, which its
+    /// spacing passes pace, not the period.)
+    /// </summary>
+    [Fact]
+    public void ItSwingsToAndFroInAboutItsPeriod()
+    {
+        int normal = FullSwingFrames(0.8f), slow = FullSwingFrames(1.6f);
+        Assert.InRange(normal, 30, 52);
+        Assert.InRange(slow / (float)normal, 1.5f, 2.2f);
+    }
+
+    /// <summary>The frames from the middle's first crossing of the still
+    /// curve to its third (one full swing), with node 2 moved down; -1 if it
+    /// rests first.</summary>
+    private static int FullSwingFrames(float period)
+    {
+        using var bench = new Bench { Swing = true };
+        bench.Style.LinkSwingPeriod = period;
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack });
+        bench.Settle();
+        Vector2 move = new(0, 110);
+        bench.MoveNode(2, move);
+        int lastSign = 0, crossings = 0, first = -1;
+        for (int frame = 0; frame < Long; frame++)
+        {
+            bench.Frame(Rest);
+            if (bench.SwingOf(1) == 0f) break;
+            int sign = MathF.Sign(Vector2.Dot(bench.Rope(1).Offsets[8], move));
+            if (sign == 0 || sign == lastSign) continue;
+            if (lastSign != 0)
+            {
+                crossings++;
+                if (crossings == 1) first = frame;
+                if (crossings == 3) return frame - first;
+            }
+            lastSign = sign;
+        }
+        return -1;
+    }
+
+    /// <summary>It comes to rest only once it has all but stopped: the frame
+    /// before it rests, it swings by a fraction of a pixel.</summary>
+    [Fact]
+    public void ItRestsOnlyOnceItHasAllButStopped()
+    {
+        using var bench = new Bench { Swing = true };
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack });
+        bench.Settle();
+        bench.MoveNode(2, new Vector2(70, 0));
+        float last = 0f;
+        for (int frame = 0; frame < Long; frame++)
+        {
+            bench.Frame(Rest);
+            float swing = bench.SwingOf(1);
+            if (swing == 0f) break;
+            last = swing;
+        }
+        Assert.Equal(0f, bench.SwingOf(1));
+        Assert.InRange(last, 1e-6f, 0.2f);
+    }
+
+    /// <summary>A link at rest wakes at a small move of its node (2 px),
+    /// swinging a little, and at a change of its slack, swinging as it drops
+    /// to its new hang; either way it settles again.</summary>
+    [Theory]
+    [InlineData("move")]
+    [InlineData("slack")]
+    public void ASmallMoveOrASlackChangeWakesALinkAtRest(string change)
+    {
+        using var bench = new Bench { Swing = true };
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack });
+        bench.Settle();
+        if (change == "move") bench.MoveNode(2, new Vector2(0, 2));
+        else bench.Cables[0].Slack = 2f * Slack;
+        bench.Frame(Rest);
+        float swing = bench.SwingOf(1);
+        Assert.True(swing > 0f, $"a {change} left it at rest");
+        if (change == "move") Assert.True(swing < 3f, $"a 2 px move swung it {swing} px");
+        for (int frame = 0; frame < Long && bench.SwingOf(1) > 0f; frame++) bench.Frame(Rest);
+        Assert.Equal(0f, bench.SwingOf(1));
+    }
+
+    /// <summary>A step changed mid-swing carries each point's last move
+    /// over, rescaled to the new step: halved, the next move is about half
+    /// the last (unscaled it would be the whole of it, and the swing twice as
+    /// fast).</summary>
+    [Theory]
+    [InlineData(8)]
+    [InlineData(12)]
+    public void AStepChangedMidSwingCarriesTheSwingOverRescaled(int frames)
+    {
+        using var bench = new Bench { Swing = true };
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack });
+        bench.Settle();
+        bench.MoveNode(2, new Vector2(0, 110));
+        for (int i = 0; i < frames; i++) bench.Frame(Rest);
+        Vector2 a = bench.Rope(1).Positions[8];
+        bench.Frame(Rest);
+        Vector2 b = bench.Rope(1).Positions[8];
+        bench.SwingStep = 1f / 120f;
+        bench.Frame(Rest);
+        Vector2 c = bench.Rope(1).Positions[8];
+        float before = Vector2.Distance(a, b), after = Vector2.Distance(b, c);
+        Assert.True(before > 2f, $"it moved only {before} px a step");
+        Assert.InRange(after / before, 0.35f, 0.8f);
+    }
+
+    /// <summary>A step longer than a twentieth of a second (a hitch, a window
+    /// dragged) is taken as a twentieth.</summary>
+    [Fact]
+    public void AStepOverATwentiethOfASecondIsTakenAsATwentieth()
+    {
+        Vector2[] twentieth = OffsetsAfter(1f / 20f), second = OffsetsAfter(1f);
+        Assert.True(twentieth.Max(o => o.Length()) > 5f, "too small a swing to tell");
+        Assert.Equal(twentieth, second);
+
+        static Vector2[] OffsetsAfter(float step)
+        {
+            using var bench = new Bench { Swing = true, SwingStep = step };
+            bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack });
+            bench.Settle();
+            bench.MoveNode(2, new Vector2(0, 110));
+            for (int i = 0; i < 6; i++) bench.Frame(Rest);
+            return bench.Rope(1).Offsets[..NodeEditor.RopePointsPerPiece];
+        }
+    }
+
+    /// <summary>The rope keeps about its length as it swings, its spacing
+    /// along the curve held: with node 2 moved well down, the drawn piece is
+    /// never a fifth longer, nor a tenth shorter, than the curve it hangs in
+    /// still (springs alone would stretch it further).</summary>
+    [Fact]
+    public void TheRopeKeepsAboutItsLengthAsItSwings()
+    {
+        using var bench = new Bench { Swing = true };
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack });
+        bench.Settle();
+        bench.MoveNode(2, new Vector2(0, 110));
+        float shortest = float.MaxValue, longest = 0f;
+        for (int frame = 0; frame < 120 && (frame == 0 || bench.SwingOf(1) > 0f); frame++)
+        {
+            bench.Frame(Rest);
+            if (bench.SwingOf(1) == 0f) break;
+            float ratio = ArcLength(bench.DrawnPiece(1, 0)) / ArcLength(bench.StillPiece(1, 0));
+            shortest = MathF.Min(shortest, ratio);
+            longest = MathF.Max(longest, ratio);
+        }
+        Assert.True(longest > 1f, "it never swung");
+        Assert.True(longest < 1.2f && shortest > 0.9f, $"its length ran from {shortest} to {longest} of its length still");
+    }
+
+    /// <summary>A link with more pieces than a rope first has room for (six
+    /// points, seven pieces) swings, its rope grown, every knot pinned.</summary>
+    [Fact]
+    public void ALinkWithManyPointsSwingsItsRopeGrown()
+    {
+        using var bench = new Bench { Swing = true };
+        bench.Settle();
+        Vector2 a = bench.OutPin(1), b = bench.InPin(2);
+        var cable = new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack };
+        for (int k = 1; k <= 6; k++) cable.Points.Add(bench.ToGrid(Vector2.Lerp(a, b, k / 7f) + new Vector2(0, k % 2 == 0 ? 20 : -20)));
+        bench.Cables.Add(cable);
+        bench.Settle();
+        bench.MoveNode(2, new Vector2(0, 90));
+        for (int i = 0; i < 3; i++) bench.Frame(Rest);
+        LinkRope rope = bench.Rope(1);
+        Assert.Equal(7, rope.Pieces);
+        Assert.True(rope.Reach[6] > 1f, $"the last piece swings only {rope.Reach[6]} px");
+        Assert.Equal(bench.ToScreen(cable.Points[5]), At(bench.DrawnPiece(1, 6), 0f));
+    }
+
     // ----- found where it is drawn -----
 
     /// <summary>
@@ -646,6 +824,75 @@ public sealed class NodeEditorSwingTests
         Assert.True(toStill > 3.5f, $"the minimap draws it still ({kind}): nearest {toStill} px");
     }
 
+    /// <summary>
+    /// A link moved wholesale (both its nodes, and its point, dragged down
+    /// together, as a selection is) is left swinging well clear of the box
+    /// round its curve's control points: it is hovered, and taken by the box
+    /// selector, where it is drawn.
+    /// </summary>
+    [Theory]
+    [InlineData("plain")]
+    [InlineData("bent")]
+    public void ALinkMovedWholesaleIsFoundWhereItSwingsClearOfItsCurve(string kind)
+    {
+        using var bench = new Bench { Swing = true };
+        bench.Settle();
+        var cable = new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack };
+        if (kind == "bent") cable.Points.Add(bench.ToGrid(0.5f * (bench.OutPin(1) + bench.InPin(2)) + new Vector2(0, 30)));
+        bench.Cables.Add(cable);
+        bench.Settle();
+        Vector2 down = new(0, 250);
+        bench.MoveNode(1, down);
+        bench.MoveNode(2, down);
+        if (kind == "bent") cable.Points[0] += down;
+        for (int i = 0; i < 5; i++) bench.Frame(Rest);
+        bench.SwingStep = 0f;
+        bench.Frame(Rest);
+        Vector2 there = At(bench.DrawnPiece(1, 0), 0.5f);
+        float top = MathF.Min(bench.OutPin(1).Y, kind == "bent" ? bench.ToScreen(cable.Points[0]).Y : bench.InPin(2).Y);
+        Assert.True(top - there.Y > 40f, $"it swings only {top - there.Y} px above its knots ({kind})");
+        bench.Frame(there);
+        Assert.True(bench.LinkHovered && bench.HoveredLink == 1, $"not hovered where it is drawn ({kind})");
+        bench.Box(there + new Vector2(-20, -16), there + new Vector2(20, 6));
+        Assert.True(bench.LinkSelected(1), $"the box round where it is drawn missed it ({kind})");
+    }
+
+    /// <summary>A swinging link is drawn where it swings, not where it hangs
+    /// still: one with no points, and one running straight down from its
+    /// output (which doesn't sag at all) moved sideways.</summary>
+    [Theory]
+    [InlineData("plain")]
+    [InlineData("straight down")]
+    public void ASwingingLinkIsDrawnWhereItSwings(string kind)
+    {
+        using var bench = new Bench { Capture = true, Swing = true };
+        NodeEditor.CubicBezier drawn, still;
+        if (kind == "plain")
+        {
+            (drawn, still) = HeldMidSwing(bench, "plain");
+        }
+        else
+        {
+            bench.Settle();
+            bench.MoveNode(2, new Vector2(bench.OutPin(1).X - bench.InPin(2).X, bench.OutPin(1).Y + 200f - bench.InPin(2).Y));
+            bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack });
+            bench.Settle();
+            Vector2 sideways = new(90, 0);
+            bench.MoveNode(1, sideways);
+            bench.MoveNode(2, sideways);
+            for (int i = 0; i < 5; i++) bench.Frame(Rest);
+            bench.SwingStep = 0f;
+            bench.Frame(Rest);
+            drawn = bench.DrawnPiece(1, 0);
+            still = bench.StillPiece(1, 0);
+            Assert.Equal(0f, still.Sag);
+        }
+        Vector2 there = At(drawn, 0.5f), stillThere = At(still, 0.5f);
+        Assert.True(Vector2.Distance(there, stillThere) > 10f, $"the swing is too small to tell ({kind})");
+        Assert.True(bench.NearestDrawn(LinkColour, there) < OnTheCurve, $"not drawn where it swings ({kind})");
+        Assert.True(bench.NearestDrawn(LinkColour, stillThere) > OnTheCurve + 3f, $"drawn where it hangs still ({kind})");
+    }
+
     // ----- the link being made, and swings handed on -----
 
     /// <summary>The link being made, dragged or held, swings behind the
@@ -678,27 +925,37 @@ public sealed class NodeEditorSwingTests
     /// <summary>
     /// A link made by a drag swinging behind the mouse goes on swinging as
     /// the link it becomes (the app submits it from the next frame), and so
-    /// does one left loose; a link new to the editor otherwise starts at
-    /// rest.
+    /// does one left loose, one dragged from an input (made output first,
+    /// its ends the other way round from the link being made), and one held
+    /// by a click and made by a press on a pin; a link new to the editor
+    /// otherwise starts at rest.
     /// </summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AMadeLinkGoesOnSwingingAsTheLinkItBecomes(bool loose)
+    [InlineData("dragged")]
+    [InlineData("loose")]
+    [InlineData("dragged from an input")]
+    [InlineData("held")]
+    public void AMadeLinkGoesOnSwingingAsTheLinkItBecomes(string kind)
     {
-        using var bench = new Bench { Swing = true, StyleSlack = Slack, AddMade = true };
+        bool held = kind == "held", fromInput = kind == "dragged from an input", loose = kind == "loose";
+        using var bench = new Bench { Swing = true, StyleSlack = Slack, AddMade = true, Hold = held };
         bench.Settle();
-        Vector2 pin = bench.OutPin(1);
-        Vector2 to = loose ? Empty : bench.InPin(3);
+        Vector2 pin = fromInput ? bench.InPin(3) : bench.OutPin(1);
+        Vector2 to = loose ? Empty : fromInput ? bench.OutPin(1) : bench.InPin(3);
         bench.Frame(pin);
         bench.Frame(pin, left: true);
-        bench.Frame(to + new Vector2(0, -90), left: true);
-        bench.Frame(to, left: true);
-        bench.Frame(to);
-        Assert.True(loose ? bench.LeftLoose : bench.Created, loose ? "not left loose" : "not made");
+        if (held)
+        {
+            bench.Frame(pin);
+            Assert.True(bench.Held, "a click did not hold the link");
+        }
+        bench.Frame(to + new Vector2(0, -90), left: !held);
+        bench.Frame(to, left: !held);
+        bench.Frame(to, left: held); // a drag's release, or a held link's press
+        Assert.True(loose ? bench.LeftLoose : bench.Created, $"not {(loose ? "left loose" : "made")} ({kind})");
         Cable made = bench.Cables[^1];
         bench.Frame(Rest);
-        Assert.True(bench.SwingOf(made.Id) > 1f, $"the made link swings only {bench.SwingOf(made.Id)} px");
+        Assert.True(bench.SwingOf(made.Id) > 1f, $"the made link swings only {bench.SwingOf(made.Id)} px ({kind})");
     }
 
     /// <summary>A link pulled off its pin (Ctrl+press) mid-swing goes on
@@ -717,6 +974,32 @@ public sealed class NodeEditorSwingTests
         Assert.True(bench.Destroyed, "nothing was pulled off or picked up");
         bench.Frame(press, left: true);
         Assert.True(bench.MadeSwing > 1f, $"the link being made swings only {bench.MadeSwing} px");
+    }
+
+    /// <summary>A link being made afresh starts at rest, even straight after
+    /// one that swung was let go of on empty canvas and not taken up by the
+    /// app.</summary>
+    [Fact]
+    public void ALinkBeingMadeAfreshStartsAtRest()
+    {
+        using var bench = new Bench { Swing = true, StyleSlack = Slack };
+        bench.Settle();
+        Vector2 pin = bench.OutPin(1);
+        bench.Frame(pin);
+        bench.Frame(pin, left: true);
+        bench.Frame(Empty + new Vector2(0, -90), left: true);
+        bench.Frame(Empty, left: true);
+        Assert.True(bench.MadeSwing > 1f, $"the first link being made swings only {bench.MadeSwing} px");
+        bench.Frame(Empty);
+        Assert.True(bench.LeftLoose, "the first link was not left loose");
+        bench.Frame(Rest);
+        bench.Frame(Rest);
+        Vector2 other = bench.OutPin(4);
+        bench.Frame(other);
+        bench.Frame(other, left: true);
+        Assert.Equal(0f, bench.MadeSwing);
+        bench.Frame(other, left: true);
+        Assert.Equal(0f, bench.MadeSwing);
     }
 
     // ----- at rest -----
@@ -784,6 +1067,49 @@ public sealed class NodeEditorSwingTests
         Assert.Equal(0f, bench.SwingOf(1));
     }
 
+    /// <summary>A link taken away, and another added with the same pins under
+    /// a new id (in the slot the first left), starts at rest: it doesn't take
+    /// up the first one's swing.</summary>
+    [Fact]
+    public void ALinkAddedInPlaceOfAnotherStartsAtRest()
+    {
+        using var bench = new Bench { Swing = true };
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack });
+        bench.Settle();
+        bench.MoveNode(2, new Vector2(0, 90));
+        bench.Frame(Rest);
+        bench.Frame(Rest);
+        Assert.True(bench.SwingOf(1) > 1f);
+        bench.Cables.Clear();
+        bench.Frame(Rest);
+        bench.Cables.Add(new Cable { Id = 7, Start = Out(1), End = In(2), Slack = Slack });
+        bench.Frame(Rest);
+        Assert.Equal(0f, bench.SwingOf(7));
+    }
+
+    /// <summary>A branch moved to another trunk, hanging from a point in the
+    /// same place, starts again at rest.</summary>
+    [Fact]
+    public void ABranchMovedToAnotherTrunkStartsAgainAtRest()
+    {
+        using var bench = new Bench { Swing = true };
+        bench.Settle();
+        Vector2 point = Vector2.Lerp(bench.OutPin(1), bench.InPin(2), 0.4f) + new Vector2(0, 40);
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack, Points = { bench.ToGrid(point) } });
+        bench.Cables.Add(new Cable { Id = 2, Start = Out(1), End = In(3), Slack = Slack, Points = { bench.ToGrid(point) } });
+        bench.Cables.Add(new Cable { Id = 3, Start = Out(1), End = In(4), Slack = Slack, Colour = BranchColour, Junction = new LinkJunction(1, 0) });
+        bench.Settle();
+        Assert.True(bench.Hangs(3));
+        bench.MoveNode(4, new Vector2(40, 80));
+        bench.Frame(Rest);
+        bench.Frame(Rest);
+        Assert.True(bench.SwingOf(3) > 1f, $"the branch swings only {bench.SwingOf(3)} px");
+        bench.Cables[2].Junction = new LinkJunction(2, 0);
+        bench.Frame(Rest);
+        Assert.True(bench.Hangs(3));
+        Assert.Equal(0f, bench.SwingOf(3));
+    }
+
     // ----- the view -----
 
     /// <summary>
@@ -805,6 +1131,13 @@ public sealed class NodeEditorSwingTests
             bench.CarryNext = carry;
             bench.Frame(Rest);
             Assert.True((bench.SwingOf(1) == 0f) == carry, carry ? "a carried zoom swung the link" : "an uncarried move swung nothing");
+            if (carry)
+            {
+                // The carry was for that frame only.
+                bench.MoveNode(2, new Vector2(0, 60));
+                bench.Frame(Rest);
+                Assert.True(bench.SwingOf(1) > 0f, "a move after a carried zoom swung nothing");
+            }
         }
 
         using var swinging = new Bench { Swing = true, SwingStep = 0f };
