@@ -12,6 +12,10 @@
          library to Hexa.NET.ImGui's struct layouts: pin its version, and
          rerun the tests after any update. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The XML doc file ships in the package, for IntelliSense. With
+         warnings as errors, a public member without a doc comment, or a
+         cref that names nothing, fails the build. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
   <!-- The NuGet package, built by `dotnet pack -c Release`. Nothing is

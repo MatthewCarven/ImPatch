@@ -9,82 +9,30 @@ namespace ImPatch;
 
 /// <summary>
 /// A node editor drawn with Dear ImGui: a port of imnodes to C#, with
-/// imnodes' API, geometry and interaction rules (docs/cimnodes-replacement-plan.md).
-/// Like imnodes and ImGui, it keeps one current context and runs on one
-/// thread.
+/// imnodes' API, geometry and interaction rules, and cable features of its
+/// own that are off until the app asks for them. Like imnodes and ImGui, it
+/// keeps one current context and runs on one thread.
 /// </summary>
 /// <remarks>
-/// <para>Ported so far: contexts, editor contexts, the style and IO, the
-/// colour, style and attribute-flag stacks, node positions, the selection and
-/// the per-frame queries (plan step N1.1, this file); the canvas, nodes, title
-/// bars, attributes, pins, draw channels and depth order, node drag, hover and
-/// box selection of nodes (step N1.2, <c>NodeEditor.Canvas.cs</c>,
-/// <c>.DrawList.cs</c>, <c>.Interaction.cs</c> and <c>.Render.cs</c>); links
-/// (drawing, hover, creation from either end, drop, detach, click and box
-/// selection) and the minimap (step N1.3, those files and
-/// <c>NodeEditor.Bezier.cs</c> and <c>.MiniMap.cs</c>). That is all of
-/// imnodes but the INI save and load, which are not ported: the app keeps
-/// node positions in the patch file.</para>
-/// <para>Differences from imnodes' API, all in what C# offers rather than in
-/// behaviour: ids come back through <c>out</c> parameters, and selections into
-/// a span; modifiers are a <see cref="ModifierKey"/> rather than a pointer to a
-/// <c>bool</c>; there is no <c>SetImGuiContext</c>, since Hexa.NET.ImGui and
-/// this library share ImGui's one context; and misuse that imnodes asserts on
-/// throws in a Debug build. One upstream slip is not kept: a second context's
-/// attribute-flag stack starts from its own default flags, not the current
-/// context's.</para>
-/// <para>Two departures from imnodes' behaviour (plan step N2), each fixing
-/// at the source what the app had worked around. Where nodes overlap, the
-/// topmost node under the mouse takes it: <see cref="GetNodeSubmissionOrder"/>
-/// gives the order to begin nodes in, top first, and each node holds the
-/// mouse where it lies over a node below (<c>NodeEditor.Overlap.cs</c>).
-/// And the mouse counts as the canvas's while the canvas is hovered, or
-/// while a press begun on it is held, not whenever the canvas has the focus,
-/// so a press on another window lying over the canvas stays that
-/// window's.</para>
-/// <para>Beyond imnodes, the wire looks (plan steps W1 on). Each link takes
-/// its thickness when it is submitted, as it takes its colours, so a
-/// <see cref="PushStyleVar(ImPatchStyleVar, float)"/> of
-/// <see cref="ImPatchStyleVar.LinkThickness"/> around <see cref="Link(int, int, int)"/> styles
-/// that link alone (imnodes read the thickness once, for every link, when
-/// the editor ended). And a link can have an outline, drawn under it in a
-/// colour of its own (<see cref="ImPatchStyleVar.LinkOutlineThickness"/>,
-/// <see cref="ImPatchCol.LinkOutline"/>), so a link the colour of the canvas
-/// still shows. The defaults draw no outline, and a style left alone
-/// between the links and <see cref="EndNodeEditor"/> draws as imnodes
-/// did.</para>
-/// <para>And click-click links (plan step W3, <c>NodeEditor.HeldLink.cs</c>):
-/// with <see cref="ImPatchIO.HoldLinksOnClick"/> on, a click on a pin holds a
-/// link that follows the mouse with no button down, until a press makes it
-/// (<see cref="IsLinkCreated(out int, out int)"/>) or lets it go
-/// (<see cref="IsLinkDropped(bool)"/>); <see cref="IsLinkHeld"/> reports it.
-/// Off, the default, a click drops the link as in imnodes.</para>
-/// <para>And bend points (plan step W4, <c>NodeEditor.LinkPoints.cs</c>):
-/// <see cref="Link(int, int, int, ReadOnlySpan{Vector2})"/> takes a link's
-/// points, and the curve, its hover, box selection and minimap pass through
-/// them. With <see cref="ImPatchIO.EditableLinkPoints"/> on, the user adds,
-/// drags and removes points, and a node drag carries the points of links
-/// whose two nodes it moves; the library reports each edit
-/// (<see cref="GetLinkPointEdits"/>) for the app to make, as it reports a
-/// node's new position. A link with no points draws and behaves as in
-/// imnodes.</para>
-/// <para>And loose links (plan step W5, <c>NodeEditor.LooseLinks.cs</c>):
-/// <see cref="LooseLink(int, int, Vector2, ReadOnlySpan{Vector2})"/> submits
-/// a link that hangs from one pin, its other end free on the canvas with a
-/// plug drawn there. With <see cref="ImPatchIO.LooseLinkEnds"/> on, a link let
-/// go of on free canvas is left loose (<see cref="IsLinkLeftLoose"/>) rather
-/// than dropped, a press on a loose link's plug picks it up again, Escape or
-/// a right press lets go of a dragged link, a click that detaches a link
-/// holds its end, and a node drag carries its loose links' free ends. Off,
-/// the default, imnodes' rules stand.</para>
-/// <para>And junctions (plan step W6, <c>NodeEditor.Junctions.cs</c>): a
-/// link submitted with a <see cref="LinkJunction"/> is a branch, drawn from
-/// a dot on a bend point of another link from the same output (its trunk)
-/// rather than from its output pin, on the way the trunk runs there. With
-/// <see cref="ImPatchIO.LinkBranchModifier"/> set (and bend points editable),
-/// a press on a link with the modifier held begins a branch from it, and
-/// <see cref="IsLinkBranching"/> tells the app what to hang the new link
-/// from. A link with no junction draws and behaves as before.</para>
+/// <para>All of imnodes is ported but the INI save and load: the app keeps
+/// its node positions itself. The calls are split across partial files by
+/// subject: contexts, the style and IO, the stacks, node positions, the
+/// selection and the per-frame queries here; the canvas, nodes, attributes
+/// and links in <c>NodeEditor.Canvas.cs</c>; the mouse in
+/// <c>.Interaction.cs</c>; drawing in <c>.Render.cs</c>,
+/// <c>.DrawList.cs</c> and <c>.Bezier.cs</c>; the minimap in
+/// <c>.MiniMap.cs</c>; and a file for each cable feature.</para>
+/// <para>Where it differs from imnodes, in API or behaviour, is in the
+/// repo's <c>docs/differences-from-imnodes.md</c>; in short, ids come back
+/// through <c>out</c> parameters and selections into a span, the canvas
+/// takes the mouse only while its window is hovered, the top node of an
+/// overlap takes the mouse (<see cref="GetNodeSubmissionOrder"/>), and each
+/// link takes its thickness when it is submitted. The cable features
+/// (outlines, click-click links, bend points, loose links, junctions,
+/// labels, sag and swing) are in <c>docs/cable-features.md</c>, and how an
+/// app drives a frame, from which thread, and what allocates, in
+/// <c>docs/frame-and-threads.md</c>. Each member's doc comment gives its
+/// exact rules.</para>
 /// </remarks>
 public static partial class NodeEditor
 {
