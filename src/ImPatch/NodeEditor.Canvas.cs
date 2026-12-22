@@ -47,8 +47,6 @@ public static unsafe partial class NodeEditor
         g.LinkPointEdits.Clear();
         g.NextLinkLabel = null;
         g.NextPinLabel = null;
-        editor.SwingCarried = false;
-        editor.SwingSettled = false;
 
         g.NodeIndicesOverlappingWithMouse.Clear();
 
@@ -79,10 +77,13 @@ public static unsafe partial class NodeEditor
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(1f, 1f));
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(0f, 0f));
             ImGui.PushStyleColor(ImGuiCol.ChildBg, g.Style.Colors[(int)ImPatchCol.GridBackground]);
-            // imnodes' BeginChild(id, size, true, flags): the bool is the border.
+            // imnodes' BeginChild(id, size, true, flags): the bool is the
+            // border. imnodes ignores what it returns; here false (ImGui lays
+            // nothing out in the canvas this frame) keeps the links' ropes
+            // still (not in imnodes).
             fixed (byte* id = "scrolling_region"u8)
             {
-                ImGui.BeginChild(
+                g.CanvasSkipped = !ImGui.BeginChild(
                     id,
                     new Vector2(0f, 0f),
                     ImGuiChildFlags.Borders,
@@ -195,8 +196,13 @@ public static unsafe partial class NodeEditor
         }
 
         // The pins stand where they are drawn this frame: the links' ropes
-        // take a step (plan step W9) before the links are drawn.
-        StepLinkSwing(editor);
+        // take a step (plan step W9) before the links are drawn. Not on a
+        // frame ImGui skips, whose pins all measure at their nodes' corners:
+        // nothing has moved.
+        if (!g.CanvasSkipped)
+        {
+            StepLinkSwing(editor);
+        }
 
         // In order to render the links underneath the nodes, we want to first select the bottom draw
         // channel.
@@ -298,6 +304,15 @@ public static unsafe partial class NodeEditor
 
         // Finally, merge the draw channels
         g.CanvasDrawList.ChannelsMerge();
+
+        // The ropes took this frame's carry, settle or shake; a frame ImGui
+        // skipped leaves them for the next.
+        if (!g.CanvasSkipped)
+        {
+            editor.SwingCarried = false;
+            editor.SwingSettled = false;
+            editor.SwingShaken = false;
+        }
 
         // pop style
         ImGui.EndChild();      // end scrolling region

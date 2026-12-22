@@ -21,6 +21,14 @@
 // default), never by ImGui's measured frame time, so the same frames give
 // the same picture every time. Their buffers belong to each link's slot and
 // keep their size, so a warm frame allocates nothing.
+//
+// A frame ImGui skips (the canvas laid nothing out: its window minimised to
+// nothing, collapsed or clipped away) is no move. Every node and pin then
+// measures as an empty box at its node's corner, so stepping would yank
+// every rope towards those corners and set it flailing when the frames came
+// back. The ropes don't step, and a carry, settle or shake asked for in that
+// frame waits for the next one laid out. The flail itself is kept, on
+// purpose: ShakeLinks gives every rope that same yank and lets it swing back.
 
 using System.Numerics;
 
@@ -58,7 +66,8 @@ public static partial class NodeEditor
     /// <see cref="BeginNodeEditor"/> and <see cref="EndNodeEditor"/>. A link
     /// swinging keeps its swing, carried along with its curve and scaled
     /// with each piece; a link at rest stays at rest. A pan needs no call:
-    /// ropes swing in grid space, which a pan doesn't move.
+    /// ropes swing in grid space, which a pan doesn't move. Asked for on a
+    /// frame ImGui skips, it holds for the next frame laid out.
     /// (<see cref="ImPatchIO.SwingingLinks"/>, plan step W9; not in imnodes.)
     /// </summary>
     public static void CarryLinkSwing()
@@ -71,13 +80,35 @@ public static partial class NodeEditor
     /// Every link stops swinging and rests on its curve this frame, the link
     /// being made too: for an app that puts a different graph in the same
     /// editor context (a fresh context starts at rest anyway). Call between
-    /// <see cref="BeginNodeEditor"/> and <see cref="EndNodeEditor"/>. Plan step
-    /// W9; not in imnodes.
+    /// <see cref="BeginNodeEditor"/> and <see cref="EndNodeEditor"/>; asked
+    /// for on a frame ImGui skips, it holds for the next frame laid out. Plan
+    /// step W9; not in imnodes.
     /// </summary>
     public static void SettleLinks()
     {
         Check.Assert(G.CurrentScope != Scope.None, "call between BeginNodeEditor and EndNodeEditor");
         Editor.SwingSettled = true;
+    }
+
+    /// <summary>
+    /// Shakes every link that swings: this frame each one swings as though
+    /// its nodes had a moment ago shrunk to empty boxes at their corners,
+    /// pulling its pins in with them, then falls back to its curve and
+    /// settles, as a link does that its knots moved. An app can call it when
+    /// its window comes back from being minimised, say, to have the links
+    /// drop back into place. Links that don't swing
+    /// (<see cref="ImPatchIO.SwingingLinks"/> off, or no slack) and links new
+    /// this frame are left alone, as is the link being made, and a frame that
+    /// settles the links or carries them (<see cref="SettleLinks"/>,
+    /// <see cref="CarryLinkSwing"/>) doesn't shake them. Call between
+    /// <see cref="BeginNodeEditor"/> and <see cref="EndNodeEditor"/>; asked
+    /// for on a frame ImGui skips (the canvas laid nothing out), the shake
+    /// waits for the next frame. Not in imnodes.
+    /// </summary>
+    public static void ShakeLinks()
+    {
+        Check.Assert(G.CurrentScope != Scope.None, "call between BeginNodeEditor and EndNodeEditor");
+        Editor.SwingShaken = true;
     }
 
     /// <summary>
@@ -184,6 +215,7 @@ public static partial class NodeEditor
         editor.SwingFrame++;
         bool on = g.Io.SwingingLinks;
         float step = SwingStep();
+        bool shake = editor.SwingShaken && on && step > 0f && !editor.SwingCarried && !editor.SwingSettled;
         Vector2 toGrid = g.CanvasOriginScreenSpace + editor.Panning;
         ObjectPool<LinkData> links = editor.Links;
         for (int idx = 0; idx < links.Pool.Count; ++idx)
@@ -201,9 +233,64 @@ public static partial class NodeEditor
                 rope = TakeHandOver(editor, link, knots.Length - 1);
                 rope.Name(link.StartPinIdx, link.EndPinIdx, link.TrunkIdx, trunkPoint);
             }
+            if (shake && rope.Known)
+            {
+                // A step with its pins in at their nodes' corners, then this
+                // frame's own: the yank, and the swing back from it.
+                StepRope(rope, ShakenKnots(editor, link, knots), way, link.LayoutStyle.Slack, toGrid, on, step, false, false);
+                knots = KnotsOf(editor, link, out way);
+            }
             StepRope(rope, knots, way, link.LayoutStyle.Slack, toGrid, on, step, editor.SwingCarried, editor.SwingSettled);
         }
         editor.SwingHandOver = false;
+    }
+
+    /// <summary>
+    /// A link's knots (<paramref name="knots"/>, from its output end) with
+    /// each of its pins where it stands when its node shrinks to an empty
+    /// box at its corner, as on a frame ImGui skips; its bend points, a
+    /// branch's dot and a loose link's free end stay put. The span is the
+    /// context's shake scratch, good until the next call.
+    /// </summary>
+    private static Span<Vector2> ShakenKnots(EditorContext editor, LinkData link, ReadOnlySpan<Vector2> knots)
+    {
+        ImPatchContext g = G;
+        if (g.ShakeScratch.Length < knots.Length)
+        {
+            Array.Resize(ref g.ShakeScratch, Math.Max(knots.Length, 2 * g.ShakeScratch.Length));
+        }
+        Span<Vector2> shaken = g.ShakeScratch.AsSpan(0, knots.Length);
+        knots.CopyTo(shaken);
+        PinData startPin = editor.Pins.Pool[link.StartPinIdx];
+        // Knots run from the output end: a link begun at an input is turned
+        // round (LinkKnots), and a branch's first knot is its dot.
+        bool turned = startPin.Type == AttributeType.Input;
+        int startAt = turned ? knots.Length - 1 : 0;
+        if (startAt != 0 || link.TrunkIdx == -1)
+        {
+            shaken[startAt] = ShrunkPin(editor, startPin);
+        }
+        if (link.EndPinIdx != -1)
+        {
+            int endAt = turned ? 0 : knots.Length - 1;
+            if (endAt != 0 || link.TrunkIdx == -1)
+            {
+                shaken[endAt] = ShrunkPin(editor, editor.Pins.Pool[link.EndPinIdx]);
+            }
+        }
+        return shaken;
+    }
+
+    /// <summary>Where a pin stands, in screen space, when its node holds
+    /// nothing but its padding: the node an empty box at its origin, the
+    /// pin's attribute a point at the box's inner corner.</summary>
+    private static Vector2 ShrunkPin(EditorContext editor, PinData pin)
+    {
+        NodeData node = editor.Nodes.Pool[pin.ParentNodeIdx];
+        Vector2 origin = GridSpaceToScreenSpace(editor, node.Origin);
+        Vector2 padding = node.LayoutStyle.Padding;
+        Vector2 inside = origin + padding;
+        return GetScreenSpacePinCoordinates(new Rect(origin, origin + 2f * padding), new Rect(inside, inside), pin.Type);
     }
 
     /// <summary>The time each frame's step takes: the IO's, kept between 0 and
@@ -267,13 +354,14 @@ public static partial class NodeEditor
     /// Steps the link being made's rope, before it is drawn: through
     /// <paramref name="knots"/> (screen space) from its pin, or its dot, to
     /// the mouse or the pin it snaps to. A link being made that wasn't drawn
-    /// last frame is a new one, and starts at rest. Once a frame.
+    /// last frame is a new one, and starts at rest. Once a frame, and not on
+    /// a frame ImGui skips.
     /// </summary>
     private static void StepLinkBeingMade(EditorContext editor, ReadOnlySpan<Vector2> knots, Vector2 way)
     {
         ImPatchContext g = G;
         LinkRope rope = editor.RopeBeingMade;
-        if (rope.SteppedOn == editor.SwingFrame)
+        if (g.CanvasSkipped || rope.SteppedOn == editor.SwingFrame)
         {
             return;
         }

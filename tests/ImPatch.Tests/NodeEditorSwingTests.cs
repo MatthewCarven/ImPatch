@@ -16,10 +16,11 @@ namespace ImPatch.Tests;
 /// bend points, a branch's dot, a loose plug), hover, the box, a double-click,
 /// a branch, a label and the minimap on a swinging link, the link being made,
 /// the swing handed on as a link is made, pulled off or picked up, new links
-/// and changed ones at rest, the view's moves carried, the cost, and no
-/// allocation once warm. The bench is the app, as <c>NodeEditorSagTests</c>'
-/// is, with the same four nodes; it moves nodes between frames, and adds the
-/// links the library reports made or left loose.
+/// and changed ones at rest, the view's moves carried, a frame ImGui skips
+/// (no move) and a shake, the cost, and no allocation once warm. The bench
+/// is the app, as <c>NodeEditorSagTests</c>' is, with the same four nodes;
+/// it moves nodes between frames, and adds the links the library reports
+/// made or left loose.
 /// </summary>
 [Collection(ImGuiContextCollection.Name)]
 public sealed class NodeEditorSwingTests
@@ -1168,6 +1169,147 @@ public sealed class NodeEditorSwingTests
         Assert.False(bench.AnySwinging(1, 2, 3, 4));
     }
 
+    // ----- a frame ImGui skips, and a shake -----
+
+    /// <summary>The node padding the bench's nodes take: the style's
+    /// default.</summary>
+    private static Vector2 Padding => new ImPatchStyle().NodePadding;
+
+    /// <summary>
+    /// A frame ImGui skips (a display of no size, as a backend gives for a
+    /// minimised window) measures every node as an empty box (its height its
+    /// padding alone; ImGui's leftover extents can stretch its width), its
+    /// pins drawn in to its top. That is no move: links at rest stay at rest
+    /// through it and after it, plain, bent, branched and loose.
+    /// </summary>
+    [Fact]
+    public void AFrameImGuiSkipsMovesNothingAndTheLinksStayAtRest()
+    {
+        using var bench = new Bench { Swing = true };
+        Scene(bench, Slack);
+        bench.Display = Vector2.Zero;
+        bench.Frame(Rest);
+        Assert.Equal(2f * Padding.Y, bench.Dimensions(1).Y);
+        Assert.False(bench.AnySwinging(1, 2, 3, 4), "the skipped frame swung a link");
+        bench.Display = new Vector2(800, 600);
+        for (int i = 0; i < 4; i++)
+        {
+            bench.Frame(Rest);
+            Assert.False(bench.AnySwinging(1, 2, 3, 4), $"a link swings {i + 1} frames after the skipped one");
+        }
+        Assert.True(bench.Dimensions(1).Y > 2f * Padding.Y, "the node never measured its content again");
+    }
+
+    /// <summary>A link swinging holds still through a frame ImGui skips, and
+    /// swings on from there.</summary>
+    [Fact]
+    public void ASwingingLinkHoldsStillThroughAFrameImGuiSkips()
+    {
+        using var bench = new Bench { Swing = true };
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack });
+        bench.Settle();
+        bench.MoveNode(2, new Vector2(0, 80));
+        for (int i = 0; i < 3; i++) bench.Frame(Rest);
+        Vector2[] before = (Vector2[])bench.Rope(1).Positions.Clone();
+        float swing = bench.SwingOf(1);
+        Assert.True(swing > 5f, $"it swings only {swing} px");
+        bench.Display = Vector2.Zero;
+        bench.Frame(Rest);
+        Assert.Equal(before, bench.Rope(1).Positions);
+        Assert.Equal(swing, bench.SwingOf(1));
+        bench.Display = new Vector2(800, 600);
+        bench.Frame(Rest);
+        Assert.NotEqual(before, bench.Rope(1).Positions);
+        Assert.True(bench.SwingOf(1) > 0f, "it stopped swinging");
+    }
+
+    /// <summary>
+    /// <see cref="NodeEditor.ShakeLinks"/> sets every link that hangs
+    /// swinging at once, as though its nodes had shrunk to their corners a
+    /// moment ago: plain, bent, branched and loose alike (the branch least,
+    /// as its dot stays put and its pin moves only up its node), while a taut
+    /// link stays still. They swing visibly, then settle exactly as before.
+    /// </summary>
+    [Fact]
+    public void ShakeLinksSetsEveryHangingLinkSwingingUntilItSettles()
+    {
+        using var shaken = new Bench { Capture = true, Swing = true };
+        using var still = new Bench { Capture = true, Swing = true };
+        foreach (Bench bench in new[] { shaken, still })
+        {
+            Scene(bench, Slack);
+            bench.Cables.Add(new Cable { Id = 5, Start = Out(4), End = In(3), Slack = 0f, Colour = OtherColour });
+            bench.Settle();
+        }
+        shaken.ShakeNext = true;
+        shaken.Frame(Rest);
+        still.Frame(Rest);
+        for (int id = 1; id <= 4; id++)
+        {
+            float least = id == 3 ? 2f : 10f;
+            Assert.True(shaken.SwingOf(id) > least, $"link {id} swings only {shaken.SwingOf(id)} px");
+        }
+        Assert.Equal(0f, shaken.SwingOf(5));
+        Assert.NotEqual(still.Vertices, shaken.Vertices);
+
+        int frames = 0;
+        while (shaken.AnySwinging(1, 2, 3, 4))
+        {
+            Assert.True(++frames < Long, "the links never came to rest");
+            shaken.Frame(Rest);
+        }
+        Assert.True(frames > 30, $"they settled after {frames} frames: no flail to speak of");
+        shaken.Frame(Rest);
+        still.Frame(Rest);
+        Assert.Equal(still.Vertices, shaken.Vertices);
+    }
+
+    /// <summary>A shake, or a settle, asked for on a frame ImGui skips waits
+    /// for the next frame laid out.</summary>
+    [Fact]
+    public void AShakeOrSettleAskedForOnAFrameImGuiSkipsWaitsForTheNext()
+    {
+        using var bench = new Bench { Swing = true };
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack });
+        bench.Settle();
+        bench.Display = Vector2.Zero;
+        bench.ShakeNext = true;
+        bench.Frame(Rest);
+        Assert.Equal(0f, bench.SwingOf(1));
+        bench.Display = new Vector2(800, 600);
+        bench.Frame(Rest);
+        Assert.True(bench.SwingOf(1) > 5f, $"the shake waited, and swings only {bench.SwingOf(1)} px");
+
+        bench.Display = Vector2.Zero;
+        bench.SettleNext = true;
+        bench.Frame(Rest);
+        Assert.True(bench.SwingOf(1) > 0f, "a skipped frame settled the link");
+        bench.Display = new Vector2(800, 600);
+        bench.Frame(Rest);
+        Assert.Equal(0f, bench.SwingOf(1));
+    }
+
+    /// <summary>A settle, or a carry, asked for in the same frame outweighs a
+    /// shake: nothing swings. With swing off, a shake does nothing.</summary>
+    [Theory]
+    [InlineData("settle")]
+    [InlineData("carry")]
+    [InlineData("off")]
+    public void ASettleACarryOrSwingOffOutweighsAShake(string with)
+    {
+        using var bench = new Bench { Swing = true };
+        bench.Cables.Add(new Cable { Id = 1, Start = Out(1), End = In(2), Slack = Slack });
+        bench.Settle();
+        bench.ShakeNext = true;
+        bench.SettleNext = with == "settle";
+        bench.CarryNext = with == "carry";
+        bench.Swing = with != "off";
+        bench.Frame(Rest);
+        bench.Swing = true;
+        bench.Frame(Rest);
+        Assert.Equal(0f, bench.SwingOf(1));
+    }
+
     // ----- the cost -----
 
     /// <summary>
@@ -1236,8 +1378,8 @@ public sealed class NodeEditorSwingTests
 
     /// <summary>Warm frames allocate nothing with every link swinging (its
     /// node moved to and fro each pass), the minimap shown, a label drawn, a
-    /// link hovered, a link dragged swinging behind the mouse, and a zoom
-    /// carried.</summary>
+    /// link hovered, a link dragged swinging behind the mouse, a zoom
+    /// carried, a shake and a frame ImGui skips.</summary>
     [Fact]
     public void WarmFramesAllocateNothingWhileLinksSwing()
     {
@@ -1262,6 +1404,11 @@ public sealed class NodeEditorSwingTests
             bench.Frame(Empty + new Vector2(40, 0), escape: true);
             bench.CarryNext = true;
             bench.Frame(Rest);
+            bench.ShakeNext = true;
+            bench.Frame(Rest);
+            bench.Display = Vector2.Zero;
+            bench.Frame(Rest);
+            bench.Display = new Vector2(800, 600);
             long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
             if (pass >= 3) warm += bytes;
         }
@@ -1316,10 +1463,15 @@ public sealed class NodeEditorSwingTests
         /// <summary>ImGui's frame time for each frame.</summary>
         public float DeltaTime = 1f / 60f;
 
-        /// <summary>Carry the swing (<see cref="NodeEditor.CarryLinkSwing"/>)
-        /// or settle every link (<see cref="NodeEditor.SettleLinks"/>) in
-        /// the next frame only.</summary>
-        public bool CarryNext, SettleNext;
+        /// <summary>Carry the swing (<see cref="NodeEditor.CarryLinkSwing"/>),
+        /// settle every link (<see cref="NodeEditor.SettleLinks"/>) or shake
+        /// them (<see cref="NodeEditor.ShakeLinks"/>) in the next frame
+        /// only.</summary>
+        public bool CarryNext, SettleNext, ShakeNext;
+
+        /// <summary>ImGui's display size for each frame: zero, as a backend
+        /// gives for a minimised window, has ImGui skip the canvas.</summary>
+        public Vector2 Display = new(800, 600);
 
         /// <summary>The style's slack as the editor ends: the link being
         /// made's.</summary>
@@ -1495,6 +1647,9 @@ public sealed class NodeEditorSwingTests
 
         public bool Hangs(int id) => Link(id).TrunkIdx != -1;
 
+        /// <summary>A node's size as the last frame measured it.</summary>
+        public Vector2 Dimensions(int id) => _size[id];
+
         public Vector2 ToScreen(Vector2 grid) => grid + _offset;
 
         public Vector2 ToGrid(Vector2 screen) => screen - _offset;
@@ -1541,6 +1696,7 @@ public sealed class NodeEditorSwingTests
             MakeCurrent();
             var io = ImGui.GetIO();
             io.DeltaTime = DeltaTime;
+            io.DisplaySize = Display;
             io.AddMousePosEvent(mouse.X, mouse.Y);
             io.AddMouseButtonEvent(0, left);
             io.AddKeyEvent(ImGuiKey.LeftAlt, alt);
@@ -1565,7 +1721,8 @@ public sealed class NodeEditorSwingTests
             NodeEditor.BeginNodeEditor();
             if (CarryNext) NodeEditor.CarryLinkSwing();
             if (SettleNext) NodeEditor.SettleLinks();
-            CarryNext = SettleNext = false;
+            if (ShakeNext) NodeEditor.ShakeLinks();
+            CarryNext = SettleNext = ShakeNext = false;
             for (int id = 1; id <= 4; id++) DrawNode(id);
             foreach (Cable cable in Cables)
             {

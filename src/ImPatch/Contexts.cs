@@ -166,10 +166,12 @@ public sealed class EditorContext
     internal int SwingFrame;
 
     /// <summary>This frame's moves are the view's
-    /// (<see cref="NodeEditor.CarryLinkSwing"/>), or every rope rests
-    /// (<see cref="NodeEditor.SettleLinks"/>); cleared at
-    /// <c>BeginNodeEditor</c>.</summary>
-    internal bool SwingCarried, SwingSettled;
+    /// (<see cref="NodeEditor.CarryLinkSwing"/>), every rope rests
+    /// (<see cref="NodeEditor.SettleLinks"/>), or every rope is shaken
+    /// (<see cref="NodeEditor.ShakeLinks"/>). Cleared as a frame that lays
+    /// the canvas out ends, so a frame ImGui skips hands them on to the
+    /// next.</summary>
+    internal bool SwingCarried, SwingSettled, SwingShaken;
 
     /// <summary>The link being made was made, or left loose, last frame, from
     /// pin <see cref="SwingHandOverStart"/> to <see cref="SwingHandOverEnd"/>
@@ -210,6 +212,13 @@ public sealed class ImPatchContext
     // Canvas extents
     internal Vector2 CanvasOriginScreenSpace;
     internal Rect CanvasRectScreenSpace;
+
+    /// <summary>ImGui laid nothing out in the canvas this frame: its child
+    /// window skips its items (its window minimised to nothing, collapsed or
+    /// clipped away), so every node and pin measures as an empty box at its
+    /// node's corner. The links' ropes don't step on such a frame. Not in
+    /// imnodes.</summary>
+    internal bool CanvasSkipped;
 
     // Debug helpers
     internal Scope CurrentScope;
@@ -261,6 +270,11 @@ public sealed class ImPatchContext
     /// through it (the link being made, since plan step W9) allocates
     /// nothing.</summary>
     internal readonly List<Vector2> KnotScratch = new(16);
+
+    /// <summary>A link's knots with its pins moved in to their nodes'
+    /// corners, for <see cref="NodeEditor.ShakeLinks"/>: grows to the most
+    /// knots a link has had, and keeps that room.</summary>
+    internal Vector2[] ShakeScratch = new Vector2[16];
 
     /// <summary>The label the next link or loose link submitted takes, or
     /// null (<c>SetNextLinkLabel</c>, plan step W7; not in imnodes). Taken

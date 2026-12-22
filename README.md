@@ -113,7 +113,8 @@ on the canvas goes on.
 | Junctions: a link branches from a point on another link from the same output | A `LinkJunction` with `Link` or `LooseLink`; `ImPatchIO.LinkBranchModifier`; `IsLinkBranching` |
 | Labels on links and beside pins | `SetNextLinkLabel`, `SetNextPinLabel`; `TryGetLinkLabelRect`, `TryGetPinLabelRect` |
 | Sag: links hang like cables | `ImPatchStyle.LinkSlack` (`ImPatchStyleVar.LinkSlack`) |
-| Swing: hanging links swing like ropes when their ends move | `ImPatchIO.SwingingLinks`, `LinkSwingStep`; `ImPatchStyle.LinkSwingPeriod`, `LinkSwingFade`; `CarryLinkSwing`, `SettleLinks`, `GetLinkSwing` |
+| Swing: hanging links swing like ropes when their ends move, and rest when nothing has moved (a frame ImGui skips, such as a minimised window's, moves nothing) | `ImPatchIO.SwingingLinks`, `LinkSwingStep`; `ImPatchStyle.LinkSwingPeriod`, `LinkSwingFade`; `CarryLinkSwing`, `SettleLinks`, `GetLinkSwing` |
+| A shake: every hanging link flails and drops back into place, for a window coming back from minimised, say | `ShakeLinks` (swing on) |
 | Where a link's curve runs, to place things on it | `GetLinkCurvePoint` |
 
 Every member's doc comment gives its exact rules.
