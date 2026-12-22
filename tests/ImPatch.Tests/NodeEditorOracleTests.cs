@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics.X86;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using ImPatch;
 using Hexa.NET.ImGui;
 
@@ -1279,6 +1280,49 @@ public class NodeEditorOracleTests
             Assert.Fail($"rerecorded {path} from the port ({frame} frames). Review the diff, commit it, and run again without {RerecordVariable}.");
         }
     }
+
+    /// <summary>
+    /// Every CPU's set records the same session: the same frames, and the
+    /// same state but for float bits (each position or pan written as
+    /// <c>value=bits</c>). Only the draw lists' fingerprints and the floats'
+    /// last bits may differ from one maker to another. So a set rerecorded
+    /// without the others fails here, on any machine, until the others are
+    /// rerecorded on their CPUs too.
+    /// </summary>
+    [Theory]
+    [InlineData(Variant.Defaults)]
+    [InlineData(Variant.Snapping)]
+    [InlineData(Variant.Styled)]
+    public void EveryCpusSetRecordsTheSameSession(Variant variant)
+    {
+        string file = variant.ToString().ToLowerInvariant() + ".txt";
+        var sets = Directory.GetDirectories(TestData.Reference("nodeoracle"))
+            .Select(dir => (Cpu: Path.GetFileName(dir), Path: Path.Combine(dir, file)))
+            .Where(set => File.Exists(set.Path))
+            .OrderBy(set => set.Cpu, StringComparer.Ordinal)
+            .ToArray();
+        Assert.True(sets.Length >= 2, $"{sets.Length} sets of recordings for {file}: intel and amd at least");
+        string[] first = WithoutFloatBits(sets[0].Path);
+        foreach (var set in sets.Skip(1))
+        {
+            string[] other = WithoutFloatBits(set.Path);
+            Assert.True(first.Length == other.Length, $"{sets[0].Cpu}/{file} has {first.Length} frames, {set.Cpu}/{file} {other.Length}");
+            for (int i = 0; i < first.Length; i++)
+            {
+                Assert.True(first[i] == other[i],
+                    $"frame {i}: {sets[0].Cpu}/{file} and {set.Cpu}/{file} differ in more than float bits:\n  {first[i]}\n  {other[i]}");
+            }
+        }
+    }
+
+    /// <summary>A recording's frames as their number, phase and state, each
+    /// float's <c>value=bits</c> written as <c>f</c>.</summary>
+    private static string[] WithoutFloatBits(string path) =>
+        File.ReadAllLines(path)
+            .Where(l => l.Length > 0 && !l.StartsWith('#'))
+            .Select(l => l.Split(" | "))
+            .Select(p => p[0] + " | " + Regex.Replace(p[2], @"-?[0-9][0-9.E+-]*=[0-9A-F]{8}", "f"))
+            .ToArray();
 
     /// <summary>The recording's path in <c>Reference/nodeoracle/</c>: the
     /// folder of this CPU's set (<see cref="CpuVendor"/>), then the
