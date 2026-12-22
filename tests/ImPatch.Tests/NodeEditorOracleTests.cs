@@ -1,5 +1,8 @@
+using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics.X86;
 using System.Security.Cryptography;
 using System.Text;
 using ImPatch;
@@ -8,7 +11,7 @@ using Hexa.NET.ImGui;
 namespace ImPatch.Tests;
 
 /// <summary>
-/// The port against what imnodes itself did (plan steps N1.2 to N1.5): a
+/// The port against what imnodes itself did: a
 /// scene of nodes, title bars, attributes, pins, links and a minimap, driven
 /// by a scripted mouse through the port in a headless ImGui context, frame by
 /// frame against a recording of native imnodes (Hexa.NET.ImNodes,
@@ -43,20 +46,31 @@ namespace ImPatch.Tests;
 /// every attribute.
 /// </summary>
 /// <remarks>
-/// <para>Until step N1.5 this test ran native imnodes beside the port, in a
-/// second ImGui context, and compared the two directly. The recordings in
-/// <c>Reference/nodeoracle/</c> (one file per <see cref="Variant"/>) were made
-/// from native imnodes then, when the port matched every line of all three,
-/// and imnodes was removed after (Matthew, 2026-12-09: "Record, then
-/// drop"). A line is a frame: its number and phase, a fingerprint of each draw
-/// list (<see cref="Fingerprint"/>), and the state as text.</para>
+/// <para>This test once ran native imnodes beside the port, in a second
+/// ImGui context, and compared the two directly. The recordings (one file
+/// per <see cref="Variant"/>) were made from native imnodes then, when the
+/// port matched every line of all three, and imnodes was removed after. A
+/// line is a frame: its number and phase, a fingerprint of each draw list
+/// (<see cref="Fingerprint"/>), and the state as text.</para>
+/// <para>There is a set of recordings for each maker of CPU, in
+/// <c>Reference/nodeoracle/intel/</c>, <c>amd/</c> and so on, and the test
+/// reads the one for the CPU it runs on (<see cref="CpuVendor"/>). The
+/// fingerprints are bit for bit, and native ImGui normalises its lines'
+/// widths with SSE's approximate reciprocal square root, whose low bits
+/// Intel and AMD compute differently: anti-aliased lines move by a few
+/// ten-thousandths of a pixel, and where the editor auto-pans, positions
+/// drift. Native imnodes was recorded on Intel; the AMD set is the port's
+/// own, recorded on an AMD CPU from a build that matched the Intel set
+/// line for line. A CPU with no set fails, and says how to make one.</para>
 /// <para>To change the port on purpose (a feature that draws links
 /// differently, say, or a new depth order), set
 /// <c>IMPATCH_RERECORD_ORACLE=1</c> and run this test: it writes the
-/// port's own recordings over the ones in the source tree, then fails, so a
-/// rerecording never passes unseen. Review the diff (the events and state
-/// should mostly stay put), commit it, and run again without the variable.
-/// From then on the recording is the port's, not imnodes': git history keeps
+/// port's own recordings over this CPU's set in the source tree, then
+/// fails, so a rerecording never passes unseen. Review the diff (the events
+/// and state should mostly stay put), commit it, and run again without the
+/// variable. Then rerecord the other makers' sets on their CPUs (CI runs on
+/// AMD), and check that their state changed as this one's did. From then
+/// on the recording is the port's, not imnodes': git history keeps
 /// imnodes' own.</para>
 /// </remarks>
 [Collection(ImGuiContextCollection.Name)]
@@ -186,8 +200,8 @@ public class NodeEditorOracleTests
     /// nodes clear of its minimap in the top left corner.</summary>
     private static readonly Vector2 StyledPan = new(150, 100);
 
-    /// <summary>The scene over one library and its own ImGui context. Until
-    /// step N1.5 there were two sides, native imnodes and the port; only the
+    /// <summary>The scene over one library and its own ImGui context. Once
+    /// there were two sides, native imnodes and the port; only the
     /// port's is left (<see cref="PortSide"/>).</summary>
     private abstract class Side : IDisposable
     {
@@ -1266,24 +1280,68 @@ public class NodeEditorOracleTests
         }
     }
 
-    /// <summary>The recording's file name, in <c>Reference/nodeoracle/</c>.</summary>
-    private static string RecordingName(Variant variant) => variant.ToString().ToLowerInvariant() + ".txt";
+    /// <summary>The recording's path in <c>Reference/nodeoracle/</c>: the
+    /// folder of this CPU's set (<see cref="CpuVendor"/>), then the
+    /// variant's file.</summary>
+    private static string RecordingName(Variant variant) => $"{CpuVendor()}/{variant.ToString().ToLowerInvariant()}.txt";
 
     /// <summary>The recording's frames, its comment lines left out.</summary>
     private static string[] ReadRecording(string file)
     {
         string path = TestData.Reference(Path.Combine("nodeoracle", file));
+        string? set = Path.GetDirectoryName(path);
+        Assert.True(Directory.Exists(set),
+            $"no recordings for this CPU ({CpuDescription()}) at {set}. Native ImGui's floating point differs " +
+            $"between makers of CPU, so each has its own set. To make one, check out a commit that passes on a CPU " +
+            $"with a set, set {RerecordVariable}=1, and run this test on this CPU.");
         Assert.True(File.Exists(path), $"no recording at {path}: set {RerecordVariable}=1 to make one from the port");
         return File.ReadAllLines(path).Where(l => l.Length > 0 && !l.StartsWith('#')).ToArray();
     }
 
     /// <summary>Where the recording lives in the source tree, found from this
-    /// file's own path, for <see cref="RerecordVariable"/>.</summary>
+    /// file's own path, for <see cref="RerecordVariable"/>. Makes the folder
+    /// of a CPU's set the first time.</summary>
     private static string RecordingInSource(string file, [CallerFilePath] string here = "")
     {
         string dir = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "Reference", "nodeoracle"));
         Assert.True(Directory.Exists(dir), $"the source tree's recordings aren't at {dir}");
-        return Path.Combine(dir, file);
+        string path = Path.Combine(dir, file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        return path;
+    }
+
+    /// <summary>
+    /// Who made this CPU, which names its set of recordings: <c>intel</c>,
+    /// <c>amd</c>, or for another maker its CPUID vendor string in lower
+    /// case, letters and digits only; off x86, the architecture
+    /// (<c>arm64</c>, say). Native ImGui's fast reciprocal square root
+    /// (SSE's <c>rsqrtss</c>) gives different low bits on Intel and AMD, and
+    /// the recordings are bit for bit.
+    /// </summary>
+    internal static string CpuVendor()
+    {
+        if (!X86Base.IsSupported)
+            return RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
+        (_, int ebx, int ecx, int edx) = X86Base.CpuId(0, 0);
+        Span<byte> name = stackalloc byte[12];
+        BinaryPrimitives.WriteInt32LittleEndian(name, ebx);
+        BinaryPrimitives.WriteInt32LittleEndian(name[4..], edx);
+        BinaryPrimitives.WriteInt32LittleEndian(name[8..], ecx);
+        string vendor = Encoding.ASCII.GetString(name);
+        return vendor switch
+        {
+            "GenuineIntel" => "intel",
+            "AuthenticAMD" => "amd",
+            _ => new string(vendor.Where(char.IsAsciiLetterOrDigit).ToArray()).ToLowerInvariant(),
+        };
+    }
+
+    /// <summary>The CPU in words, for messages and a recording's header:
+    /// its set's name, and on Windows the processor's identifier.</summary>
+    private static string CpuDescription()
+    {
+        string? id = Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER");
+        return string.IsNullOrWhiteSpace(id) ? CpuVendor() : $"{CpuVendor()}: {id.Trim()}";
     }
 
     /// <summary>The comment lines at the top of a recording.</summary>
@@ -1291,7 +1349,7 @@ public class NodeEditorOracleTests
     [
         $"# NodeEditorOracleTests, variant {variant}: the node editor, frame by frame.",
         rerecorded
-            ? $"# Rerecorded from the port ({RerecordVariable}=1) on {DateTime.Now:yyyy-MM-dd}. Native imnodes' own recording is in git history."
+            ? $"# Recorded from the port ({RerecordVariable}=1) on {DateTime.Now:yyyy-MM-dd}, on {CpuDescription()}. Native imnodes' own recording (Intel) is in git history."
             : "# Recorded from native imnodes b2ec254 (Hexa.NET.ImNodes 2.2.9, cimnodes.dll) on 2026-12-09, when the port matched every line.",
         "# A line: frame phase | each draw list as commands/vertices/indices:first 64 bits of a SHA-256 | the state the library reports.",
     ];
