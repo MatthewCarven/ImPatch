@@ -35,6 +35,7 @@ the project:
 
 ```sh
 git submodule add https://github.com/MatthewCarven/ImPatch external/ImPatch
+git -C external/ImPatch checkout v0.1.0   # a release, rather than main
 ```
 
 ```xml

@@ -4,10 +4,10 @@ ImPatch's notable changes, newest first. Versions follow
 [Semantic Versioning](https://semver.org/). Before 1.0 a minor version may
 change the API.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-23)
 
 The first version: imnodes ported to C#, with cable features of its own.
-Nothing is published to NuGet yet.
+Tagged `v0.1.0`; not published to NuGet yet.
 
 ### The port
 
