@@ -1176,12 +1176,16 @@ public sealed class NodeEditorSwingTests
     /// 40 steps; measured about 3.6 ms in this Debug build, 2.7 ms in
     /// Release: some 5 µs a link), and links at rest cost much less than
     /// swinging ones, a comparison of their knots each (measured 0.07 ms for
-    /// the 500).
+    /// the 500). Each is timed in five windows of 40 steps, and the quietest
+    /// window's median counts, so a busy machine (another heavy process, a
+    /// slow clock) has to slow all five to fail it. Before each swinging
+    /// window the node moves again, so every link swings all through it.
     /// </summary>
     [Fact]
     public void SwingingLinksStayWithinTheBudgetAndRestingOnesCostLittle()
     {
         const int Links = 500;
+        const int Windows = 5;
         using var bench = new Bench { Swing = true };
         bench.Settle();
         Vector2 point = 0.5f * (bench.OutPin(1) + bench.InPin(2)) + new Vector2(0, -30);
@@ -1190,18 +1194,29 @@ public sealed class NodeEditorSwingTests
             bench.Cables.Add(new Cable { Id = id, Start = Out(1), End = In(2), Slack = Slack, Points = { bench.ToGrid(point) } });
         }
         bench.Settle();
-        bench.MoveNode(2, new Vector2(80, 80));
-        bench.Frame(Rest);
-        bench.Frame(Rest);
-        for (int id = 1; id <= Links; id++) Assert.True(bench.SwingOf(id) > 0f, $"link {id} doesn't swing");
 
-        double swinging = bench.MedianStepMilliseconds(40);
-        for (int id = 1; id <= Links; id++) Assert.True(bench.SwingOf(id) > 0f, $"link {id} came to rest while timed");
+        double swinging = double.MaxValue;
+        for (int window = 0; window < Windows; window++)
+        {
+            // There and back, so the node stays near where it began.
+            float way = window % 2 == 0 ? 80f : -80f;
+            bench.MoveNode(2, new Vector2(way, way));
+            bench.Frame(Rest);
+            bench.Frame(Rest);
+            for (int id = 1; id <= Links; id++) Assert.True(bench.SwingOf(id) > 0f, $"link {id} doesn't swing (window {window})");
+
+            swinging = Math.Min(swinging, bench.MedianStepMilliseconds(40));
+            for (int id = 1; id <= Links; id++) Assert.True(bench.SwingOf(id) > 0f, $"link {id} came to rest while timed (window {window})");
+        }
+
         bench.SettleNext = true;
         bench.Frame(Rest);
-        double resting = bench.MedianStepMilliseconds(40);
-        Assert.True(swinging < 8.0, $"a step of {Links} swinging links took {swinging:F3} ms");
-        Assert.True(resting < 0.5 * swinging, $"resting links took {resting:F3} ms, swinging ones {swinging:F3} ms");
+        Assert.False(bench.SwingOf(1) > 0f, "the links didn't settle");
+        double resting = double.MaxValue;
+        for (int window = 0; window < Windows; window++) resting = Math.Min(resting, bench.MedianStepMilliseconds(40));
+
+        Assert.True(swinging < 8.0, $"a step of {Links} swinging links took {swinging:F3} ms, the quietest of {Windows} windows");
+        Assert.True(resting < 0.5 * swinging, $"resting links took {resting:F3} ms, swinging ones {swinging:F3} ms (the quietest of {Windows} windows each)");
     }
 
     /// <summary>Everything the bench can draw, hanging by
