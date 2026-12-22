@@ -33,3 +33,9 @@ jobs:
       # window and no GPU.
       - name: Test
         run: dotnet test ImPatch.slnx --no-build
+
+      # The package, built in Release as it would ship, so a change that
+      # breaks the Release build or the pack shows here. Nothing is
+      # published or uploaded.
+      - name: Pack
+        run: dotnet pack src/ImPatch/ImPatch.csproj -c Release -p:ContinuousIntegrationBuild=true -o artifacts

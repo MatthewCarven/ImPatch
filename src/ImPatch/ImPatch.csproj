@@ -14,8 +14,32 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
+  <!-- The NuGet package, built by `dotnet pack -c Release`. Nothing is
+       published yet. -->
+  <PropertyGroup>
+    <PackageId>ImPatch</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Matthew Carven</Authors>
+    <Description>A node editor for Dear ImGui in C#, drawing through Hexa.NET.ImGui: a port of imnodes, with cables you can colour, bend, leave loose, branch, label, hang and swing. Every addition is opt-in; with them off it draws and behaves as imnodes.</Description>
+    <Copyright>Copyright (c) 2026 Matthew Carven. Ported from imnodes, Copyright (c) 2019 Johann Muszynski.</Copyright>
+    <PackageTags>imgui;dear-imgui;node-editor;imnodes;nodes;node-graph;patch-cables;gui</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/MatthewCarven/ImPatch</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/MatthewCarven/ImPatch.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <!-- Source Link comes with the .NET SDK: the symbols package points
+         debuggers at this repo's sources. -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
   <ItemGroup>
-    <PackageReference Include="Hexa.NET.ImGui" Version="2.2.9" />
+    <!-- Exactly 2.2.9: the draw channels are reordered through Hexa's raw
+         structs, so another version's layouts could corrupt the draw list.
+         A package's plain "2.2.9" would mean "2.2.9 or later". -->
+    <PackageReference Include="Hexa.NET.ImGui" Version="[2.2.9]" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,7 +47,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="LICENSE-imnodes.md" />
+    <!-- Both licences go into the package, so imnodes' notice travels with
+         the code that came from it. -->
+    <None Include="LICENSE-imnodes.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 
 </Project>

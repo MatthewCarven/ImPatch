@@ -147,8 +147,8 @@ live in that project.
 
 ## Licence
 
-MIT: see [LICENSE](LICENSE), which carries both copyright lines. The port
+MIT: see [LICENSE](https://github.com/MatthewCarven/ImPatch/blob/main/LICENSE), which carries both copyright lines. The port
 derives from imnodes, whose MIT notice,
-[`src/ImPatch/LICENSE-imnodes.md`](src/ImPatch/LICENSE-imnodes.md), stays
+[`src/ImPatch/LICENSE-imnodes.md`](https://github.com/MatthewCarven/ImPatch/blob/main/src/ImPatch/LICENSE-imnodes.md), stays
 beside the code that came from it. Dear ImGui and Hexa.NET.ImGui are
 dependencies, under their own MIT licences. Neither is included here.
