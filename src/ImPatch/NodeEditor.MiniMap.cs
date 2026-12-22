@@ -186,7 +186,7 @@ public static unsafe partial class NodeEditor
         uint linkColor = g.Style.Colors[
             editor.SelectedLinkIndices.Contains(linkIdx) ? (int)ImPatchCol.MiniMapLinkSelected : (int)ImPatchCol.MiniMapLink];
 
-        // A loose link (plan step W5): its curve, without the plug.
+        // A loose link: its curve, without the plug.
         if (link.EndPinIdx == -1)
         {
             MiniMapDrawLooseLink(editor, link, linkColor);
@@ -197,8 +197,8 @@ public static unsafe partial class NodeEditor
         PinData endPin = editor.Pins.Pool[link.EndPinIdx];
 
         // A link with bend points bends through them here too, scaled down;
-        // the points themselves are not drawn (plan step W4). A branch leaves
-        // its dot, which is not drawn either (W6).
+        // the points themselves are not drawn. A branch leaves its dot,
+        // which is not drawn either.
         if (TakesAPath(link))
         {
             Span<Vector2> knots = LinkKnots(editor, startPin.Pos, endPin.Pos, startPin.Type, link.Points);
@@ -226,9 +226,9 @@ public static unsafe partial class NodeEditor
 
         // The link's own thickness, scaled (imnodes scaled the style's, read
         // here, for every link). No outline: the minimap draws every link in
-        // one colour, at a fraction of a pixel's outline. A sagging link
-        // (plan step W8) hangs here too, its droop scaled with its length,
-        // and a swinging one (W9) swings, scaled.
+        // one colour, at a fraction of a pixel's outline. A sagging link hangs
+        // here too, its droop scaled with its length, and a swinging one
+        // swings, scaled.
         if (Droops(cubicBezier))
         {
             StrokeCurve(cubicBezier, linkColor, link.LayoutStyle.Thickness * editor.MiniMapScaling);
@@ -315,8 +315,7 @@ public static unsafe partial class NodeEditor
 
         ImGui.EndChild();
 
-        // With a link held too (plan step W3): the view moves and the link
-        // stays held.
+        // With a link held too: the view moves and the link stays held.
         bool centerOnClick = miniMapIsHovered && ImGui.IsMouseDown(ImGuiMouseButton.Left) &&
                              (editor.ClickInteraction.Type == ClickInteractionType.None || IsHoldingLink(editor)) &&
                              g.NodeIdxSubmissionOrder.Count != 0;

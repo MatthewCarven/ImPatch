@@ -25,16 +25,16 @@ internal struct LinkCreationState
 
     /// <summary>The link is held: begun by a click on its pin, it follows
     /// the mouse with no button down until a press ends it
-    /// (<see cref="ImPatchIO.HoldLinksOnClick"/>, plan step W3; not in imnodes).
+    /// (<see cref="ImPatchIO.HoldLinksOnClick"/>; not in imnodes).
     /// True only while the interaction is <see cref="ClickInteractionType.LinkCreation"/>,
     /// or <see cref="ClickInteractionType.Panning"/> begun while it was
     /// held.</summary>
     public bool Held;
 
     /// <summary>The link being made branches from a dot on another link, its
-    /// trunk, rather than from its pin (plan step W6; not in imnodes): begun
-    /// with <see cref="ImPatchIO.LinkBranchModifier"/>, or a branch detached
-    /// or picked up by its other end. Its start pin is the trunk's
+    /// trunk, rather than from its pin (not in imnodes): begun with
+    /// <see cref="ImPatchIO.LinkBranchModifier"/>, or a branch detached or
+    /// picked up by its other end. Its start pin is the trunk's
     /// output's.</summary>
     public bool FromJunction;
 
@@ -62,8 +62,7 @@ internal struct LinkCreationState
     public Vector2 JunctionGridPos, JunctionWay;
 }
 
-/// <summary>The bend point being dragged (plan step W4; not in
-/// imnodes).</summary>
+/// <summary>The bend point being dragged (not in imnodes).</summary>
 internal struct LinkPointDragState
 {
     /// <summary>The link's slot.</summary>
@@ -148,16 +147,16 @@ public sealed class EditorContext
 
     /// <summary>The bend points of a link detached from a pin, in grid space
     /// from its output end, so the link being dragged from its other end
-    /// still passes through them; empty for a link begun from a pin (plan
-    /// step W4; not in imnodes).</summary>
+    /// still passes through them; empty for a link begun from a pin (not in
+    /// imnodes).</summary>
     internal readonly List<Vector2> LinkCreationPoints = [];
 
     /// <summary>Where the link being made ended when last drawn, in screen
     /// space: the far end of a trunk being re-plugged, for the branches
-    /// hanging from it (plan step W6; not in imnodes).</summary>
+    /// hanging from it (not in imnodes).</summary>
     internal Vector2 LinkCreationEnd;
 
-    /// <summary>The link being made's rope (plan step W9; not in imnodes).</summary>
+    /// <summary>The link being made's rope (not in imnodes).</summary>
     internal LinkRope RopeBeingMade = new();
 
     /// <summary>Counts the frames the links' ropes have stepped: the link
@@ -242,16 +241,16 @@ public sealed class ImPatchContext
     internal int HoveredLinkIdx = -1;
     internal int HoveredPinIdx = -1;
 
-    /// <summary>The hovered link's bend point under the mouse, or -1 (plan
-    /// step W4; not in imnodes).</summary>
+    /// <summary>The hovered link's bend point under the mouse, or -1 (not in
+    /// imnodes).</summary>
     internal int HoveredLinkPointIdx = -1;
 
     /// <summary>The hovered link is loose and the mouse is on the plug at its
-    /// free end (plan step W5; not in imnodes).</summary>
+    /// free end (not in imnodes).</summary>
     internal bool HoveredLooseEnd;
 
-    /// <summary>Where a link left loose this frame ends, in grid space (plan
-    /// step W5; not in imnodes): valid while <see cref="UIState"/> has
+    /// <summary>Where a link left loose this frame ends, in grid space (not
+    /// in imnodes): valid while <see cref="UIState"/> has
     /// <c>LinkLeftLoose</c>.</summary>
     internal Vector2 LooseEndPosition;
 
@@ -259,16 +258,15 @@ public sealed class ImPatchContext
     internal int SnapLinkIdx = -1;
 
     /// <summary>This frame's edits to links' bend points, in the order they
-    /// were made (plan step W4; not in imnodes). Emptied at
-    /// <c>BeginNodeEditor</c>; keeps its capacity.</summary>
+    /// were made (not in imnodes). Emptied at <c>BeginNodeEditor</c>; keeps
+    /// its capacity.</summary>
     internal readonly List<LinkPointEdit> LinkPointEdits = [];
 
     /// <summary>A link's knots (its output pin, its bend points, its input
     /// pin) in screen or minimap space, filled for one link at a time to
-    /// build its curve (plan step W4). Keeps its capacity, and starts with
-    /// room for a link with a few bend points, so the first link drawn
-    /// through it (the link being made, since plan step W9) allocates
-    /// nothing.</summary>
+    /// build its curve. Keeps its capacity, and starts with room for a link
+    /// with a few bend points, so the first link drawn through it (the link
+    /// being made) allocates nothing.</summary>
     internal readonly List<Vector2> KnotScratch = new(16);
 
     /// <summary>A link's knots with its pins moved in to their nodes'
@@ -277,13 +275,13 @@ public sealed class ImPatchContext
     internal Vector2[] ShakeScratch = new Vector2[16];
 
     /// <summary>The label the next link or loose link submitted takes, or
-    /// null (<c>SetNextLinkLabel</c>, plan step W7; not in imnodes). Taken
-    /// and cleared by that link, and cleared at <c>BeginNodeEditor</c>.</summary>
+    /// null (<c>SetNextLinkLabel</c>; not in imnodes). Taken and cleared by
+    /// that link, and cleared at <c>BeginNodeEditor</c>.</summary>
     internal string? NextLinkLabel;
 
     /// <summary>The label the next pin attribute begun takes, or null
-    /// (<c>SetNextPinLabel</c>, plan step W7; not in imnodes). Taken and
-    /// cleared by that pin, and cleared at <c>BeginNodeEditor</c>.</summary>
+    /// (<c>SetNextPinLabel</c>; not in imnodes). Taken and cleared by that
+    /// pin, and cleared at <c>EndNode</c> and <c>BeginNodeEditor</c>.</summary>
     internal string? NextPinLabel;
 
     /// <summary>The minimap's window had the mouse this frame (set as the

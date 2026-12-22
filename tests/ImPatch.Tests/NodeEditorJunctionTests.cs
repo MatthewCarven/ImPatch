@@ -6,7 +6,7 @@ using Hexa.NET.ImGui;
 namespace ImPatch.Tests;
 
 /// <summary>
-/// Junctions: branching links (plan step W6, editor-design §8), headless,
+/// Junctions: branching links (docs/cable-features.md#junctions), headless,
 /// frame by frame. The bench is the app: it keeps its links (each two
 /// attributes, or one and a free end, bend points and a junction, in grid
 /// space), submits them each frame in its own colour, and acts on what the
@@ -40,8 +40,8 @@ public sealed class NodeEditorJunctionTests
     private const uint OutlineColour = 0xFF8020E0, MiniMapLinkColour = 0xFF10E0E0;
 
     /// <summary>How near a drawn vertex lies to a point the curve passes
-    /// through: a 3 px anti-aliased stroke has none on its centre line
-    /// (W4's note).</summary>
+    /// through: a 3 px anti-aliased stroke has none on its centre
+    /// line.</summary>
     private const float OnTheCurve = 3.5f;
 
     private static int In(int node) => node * 10;
@@ -1188,10 +1188,10 @@ public sealed class NodeEditorJunctionTests
 
     // ----- allocation -----
 
-    /// <summary>Warm frames allocate nothing (the plan's rule for the
-    /// library) with branches drawn and in the minimap, a dot hovered and
-    /// dragged, a branch made by Alt and left loose, and a trunk
-    /// re-plugged with its branch hanging from it.</summary>
+    /// <summary>Warm frames allocate nothing (the library's rule:
+    /// docs/frame-and-threads.md#allocation) with branches drawn and in the
+    /// minimap, a dot hovered and dragged, a branch made by Alt and left
+    /// loose, and a trunk re-plugged with its branch hanging from it.</summary>
     [Fact]
     public void WarmFramesAllocateNothing()
     {

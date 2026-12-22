@@ -5,11 +5,11 @@ using Hexa.NET.ImGui;
 namespace ImPatch.Tests;
 
 /// <summary>
-/// imnodes' two edits to ImGui's draw-list splitter, ported to C# (plan step
-/// N1.1's check that the route works): adding channels to an open split, and
-/// swapping two channels, which is how imnodes draws nodes in depth order.
-/// Each test draws a real frame in a headless ImGui context and reads the
-/// merged draw list.
+/// imnodes' two edits to ImGui's draw-list splitter, ported to C#, which
+/// reaches the splitter through Hexa.NET.ImGui's raw structs (the reason
+/// its version is pinned): adding channels to an open split, and swapping two
+/// channels, which is how imnodes draws nodes in depth order. Each test draws
+/// a real frame in a headless ImGui context and reads the merged draw list.
 /// </summary>
 [Collection(ImGuiContextCollection.Name)]
 public class DrawListChannelsTests

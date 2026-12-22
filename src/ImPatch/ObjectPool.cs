@@ -58,7 +58,7 @@ internal sealed class NodeData : PoolObject
     /// <summary>How far a node drag moved the node this frame, set as it
     /// moves (meaningful only for a selected, draggable node in a frame that
     /// drags), so the bend points of a link between two moved nodes move
-    /// with them (plan step W4; not in imnodes).</summary>
+    /// with them (not in imnodes).</summary>
     public Vector2 TranslatedBy;
 
     public override void Construct(int id)
@@ -98,8 +98,8 @@ internal sealed class PinData : PoolObject
     public PinColorStyle ColorStyle;
 
     /// <summary>The pin's label this frame, or null, its text colour and
-    /// its tag's outline colour, all taken as the attribute begins (plan step
-    /// W7; not in imnodes).</summary>
+    /// its tag's outline colour, all taken as the attribute begins (not in
+    /// imnodes).</summary>
     public string? Label;
     public uint LabelTextColor;
     public uint LabelOutlineColor;
@@ -134,10 +134,9 @@ internal struct LinkColorStyle
     public uint Base, Hovered, Selected, Outline, OutlineHovered, OutlineSelected;
 }
 
-/// <summary>A link's widths and slack (plan step W8), taken from the style
-/// at <c>Link</c>, as a node's layout values are at <c>BeginNode</c>. Not in
-/// imnodes, which read the thickness from the style when the editor
-/// ended.</summary>
+/// <summary>A link's widths and slack, taken from the style at <c>Link</c>,
+/// as a node's layout values are at <c>BeginNode</c>. Not in imnodes, which
+/// read the thickness from the style when the editor ended.</summary>
 internal struct LinkLayoutStyle
 {
     public float Thickness, OutlineThickness, Slack;
@@ -147,27 +146,27 @@ internal struct LinkLayoutStyle
 /// points.</summary>
 internal sealed class LinkData : PoolObject
 {
-    /// <summary>The link's pins. A loose link (<see cref="NodeEditor.LooseLink(int, int, System.Numerics.Vector2)"/>,
-    /// plan step W5) has no end pin: <see cref="EndPinIdx"/> is -1, and
+    /// <summary>The link's pins. A loose link (<see cref="NodeEditor.LooseLink(int, int, System.Numerics.Vector2)"/>)
+    /// has no end pin: <see cref="EndPinIdx"/> is -1, and
     /// <see cref="LooseEnd"/> is where its free end lies.</summary>
     public int StartPinIdx, EndPinIdx;
 
-    /// <summary>A loose link's free end this frame, in grid space (plan step
-    /// W5; not in imnodes). Meaningless while <see cref="EndPinIdx"/> names a
+    /// <summary>A loose link's free end this frame, in grid space (not in
+    /// imnodes). Meaningless while <see cref="EndPinIdx"/> names a
     /// pin.</summary>
     public Vector2 LooseEnd;
     public LinkColorStyle ColorStyle;
     public LinkLayoutStyle LayoutStyle;
 
     /// <summary>The link's bend points this frame, in grid space, from its
-    /// output end to its input end: the app's, copied at <c>Link</c> (plan
-    /// step W4; not in imnodes). The list keeps its capacity from frame to
-    /// frame, so a warm frame copies them without allocating.</summary>
+    /// output end to its input end: the app's, copied at <c>Link</c> (not in
+    /// imnodes). The list keeps its capacity from frame to frame, so a warm
+    /// frame copies them without allocating.</summary>
     public readonly List<Vector2> Points = [];
 
     /// <summary>The link is a branch: it hangs from <see cref="Junction"/>'s
-    /// point of another link rather than leaving its output pin (plan step
-    /// W6; not in imnodes). Set at each submission.</summary>
+    /// point of another link rather than leaving its output pin (not in
+    /// imnodes). Set at each submission.</summary>
     public bool HasJunction;
     public LinkJunction Junction;
 
@@ -183,7 +182,7 @@ internal sealed class LinkData : PoolObject
     public int TrunkCandidate = -1;
 
     /// <summary>The link's label this frame, or null, and its text colour,
-    /// both taken at each submission (plan step W7; not in imnodes).</summary>
+    /// both taken at each submission (not in imnodes).</summary>
     public string? Label;
     public uint LabelTextColor;
 
@@ -192,11 +191,11 @@ internal sealed class LinkData : PoolObject
     public Rect LabelRect;
     public bool LabelDrawn;
 
-    /// <summary>The link's rope, while links swing (plan step W9; not in
-    /// imnodes): made with the slot, kept with its buffers when the slot is
-    /// reused, and starting at rest for each new link. The link being made
-    /// takes it when the link is pulled off a pin, and hands one over when it
-    /// is made.</summary>
+    /// <summary>The link's rope, while links swing (not in imnodes): made
+    /// with the slot, kept with its buffers when the slot is reused, and
+    /// starting at rest for each new link. The link being made takes it when
+    /// the link is pulled off a pin, and hands one over when it is
+    /// made.</summary>
     public LinkRope Rope = new();
 
     public override void Construct(int id)

@@ -5,9 +5,11 @@
 namespace ImPatch;
 
 /// <summary>The colours in <see cref="ImPatchStyle.Colors"/> (imnodes'
-/// <c>ImNodesCol_</c>), in imnodes' order, then this library's own
-/// (<see cref="LinkOutline"/>, <see cref="LinkOutlineHovered"/>,
-/// <see cref="LinkOutlineSelected"/>).</summary>
+/// <c>ImNodesCol_</c>), in imnodes' order, then this library's own: the
+/// links' outlines (<see cref="LinkOutline"/>,
+/// <see cref="LinkOutlineHovered"/>, <see cref="LinkOutlineSelected"/>) and
+/// the labels' (<see cref="LinkLabelText"/>, <see cref="PinLabelText"/>,
+/// <see cref="PinLabelOutline"/>).</summary>
 public enum ImPatchCol
 {
     /// <summary>A node's body.</summary>
@@ -148,7 +150,8 @@ public enum ImPatchCol
 
 /// <summary>The style values <see cref="NodeEditor.PushStyleVar(ImPatchStyleVar, float)"/>
 /// can change (imnodes' <c>ImNodesStyleVar_</c>, then this library's own,
-/// <see cref="LinkOutlineThickness"/>). <see cref="NodePadding"/>,
+/// from <see cref="LinkOutlineThickness"/> to <see cref="LinkSlack"/>).
+/// <see cref="NodePadding"/>,
 /// <see cref="MiniMapPadding"/> and <see cref="MiniMapOffset"/> are vectors;
 /// the rest are floats.</summary>
 public enum ImPatchStyleVar
@@ -207,28 +210,27 @@ public enum ImPatchStyleVar
     LinkOutlineThickness,
 
     /// <summary>The radius a link's bend points are drawn at, in screen
-    /// pixels (plan step W4). Not in imnodes.</summary>
+    /// pixels. Not in imnodes.</summary>
     LinkPointRadius,
 
     /// <summary>How near the mouse must be to a link's bend point to hover
-    /// it, in screen pixels (plan step W4). Not in imnodes.</summary>
+    /// it, in screen pixels. Not in imnodes.</summary>
     LinkPointHoverRadius,
 
     /// <summary>The size of the plug drawn at a loose link's free end, in
-    /// screen pixels (plan step W5). Not in imnodes.</summary>
+    /// screen pixels. Not in imnodes.</summary>
     LooseEndPlugSize,
 
     /// <summary>How near the mouse must be to a loose link's free end to
-    /// hover its plug, in screen pixels (plan step W5). Not in
-    /// imnodes.</summary>
+    /// hover its plug, in screen pixels. Not in imnodes.</summary>
     LooseEndHoverRadius,
 
-    /// <summary>The radius of the dot a branch hangs from, in screen pixels
-    /// (plan step W6). Not in imnodes.</summary>
+    /// <summary>The radius of the dot a branch hangs from, in screen pixels.
+    /// Not in imnodes.</summary>
     JunctionDotRadius,
 
     /// <summary>How much longer than its straight path a link hangs, as a
-    /// fraction, so it sags (plan step W8); taken per link at
+    /// fraction, so it sags; taken per link at
     /// <see cref="NodeEditor.Link(int, int, int)"/>. Zero, the default, draws imnodes'
     /// curve. Not in imnodes.</summary>
     LinkSlack,
@@ -379,8 +381,7 @@ internal enum UIState
     LinkCreated = 1 << 2,
 
     /// <summary>A link was let go of on free canvas and left loose there
-    /// (<see cref="ImPatchIO.LooseLinkEnds"/>, plan step W5). Not in
-    /// imnodes.</summary>
+    /// (<see cref="ImPatchIO.LooseLinkEnds"/>). Not in imnodes.</summary>
     LinkLeftLoose = 1 << 3,
 }
 
@@ -397,20 +398,20 @@ internal enum ClickInteractionType
     ImGuiItem,
     None,
 
-    /// <summary>A press ended a held link (plan step W3): nothing else
-    /// happens until the left and right buttons are both up, so the press
-    /// neither selects, drags nor boxes anything, the minimap doesn't move
-    /// the view under it, and a right-button release opens no menu on what
-    /// it lies over. Not in imnodes.</summary>
+    /// <summary>A press ended a held link: nothing else happens until the
+    /// left and right buttons are both up, so the press neither selects,
+    /// drags nor boxes anything, the minimap doesn't move the view under it,
+    /// and a right-button release opens no menu on what it lies over. Not in
+    /// imnodes.</summary>
     WaitForRelease,
 
-    /// <summary>A link's bend point is being dragged (plan step W4,
-    /// <see cref="ImPatchIO.EditableLinkPoints"/>). Not in imnodes.</summary>
+    /// <summary>A link's bend point is being dragged
+    /// (<see cref="ImPatchIO.EditableLinkPoints"/>). Not in imnodes.</summary>
     LinkPoint,
 }
 
-/// <summary>What happened to a link's bend point (plan step W4; not in
-/// imnodes): see <see cref="LinkPointEdit"/>.</summary>
+/// <summary>What happened to a link's bend point (not in imnodes): see
+/// <see cref="LinkPointEdit"/>.</summary>
 public enum LinkPointEditKind
 {
     /// <summary>A point was added, by a double-click on the link.</summary>
@@ -424,14 +425,14 @@ public enum LinkPointEditKind
     Removed,
 
     /// <summary>A loose link's free end moved, carried with its node as the
-    /// node was dragged (<see cref="ImPatchIO.LooseLinkEnds"/>, plan step W5).
+    /// node was dragged (<see cref="ImPatchIO.LooseLinkEnds"/>).
     /// The index is -1 and the position is the end's new place.</summary>
     EndMoved,
 }
 
 /// <summary>
-/// An edit to a link's bend points that the app makes to its own copy (plan
-/// step W4; not in imnodes): the library keeps no points of its own, and
+/// An edit to a link's bend points that the app makes to its own copy (not
+/// in imnodes): the library keeps no points of its own, and
 /// draws next frame what the app then passes to <see cref="NodeEditor.Link(int, int, int, System.ReadOnlySpan{System.Numerics.Vector2})"/>.
 /// Read with <see cref="NodeEditor.GetLinkPointEdits"/> after
 /// <see cref="NodeEditor.EndNodeEditor"/>, and apply in order.

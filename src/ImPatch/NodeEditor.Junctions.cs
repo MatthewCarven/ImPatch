@@ -1,12 +1,12 @@
-// Not from imnodes: junctions, for branching links (plan step W6,
-// docs/cimnodes-replacement-plan.md §7; a departure from imnodes, editor-design
-// §8). A branch is a link like any other, from an output to an input. The app
-// submits it with a junction: another link from the same output (its trunk)
-// and the trunk's bend point it hangs from. Its curve leaves from that point
-// rather than from its output pin, on the way the trunk runs through the
-// point, and a dot is drawn there, so it reads as forking off the trunk. The
-// library keeps no junctions between frames: what a branch hangs from is only
-// how it is drawn and hit-tested, and the app's to keep.
+// Not from imnodes: junctions, for branching links
+// (docs/cable-features.md#junctions). A branch is a link like any other, from
+// an output to an input. The app submits it with a junction: another link
+// from the same output (its trunk) and the trunk's bend point it hangs from.
+// Its curve leaves from that point rather than from its output pin, on the
+// way the trunk runs through the point, and a dot is drawn there, so it reads
+// as forking off the trunk. The library keeps no junctions between frames:
+// what a branch hangs from is only how it is drawn and hit-tested, and the
+// app's to keep.
 //
 // With ImPatchIO.LinkBranchModifier held (and EditableLinkPoints on), a press on
 // a link starts a new link from its output, branching from the bend point
@@ -24,8 +24,8 @@ using Hexa.NET.ImGui;
 namespace ImPatch;
 
 /// <summary>
-/// Where a branch hangs from (plan step W6; not in imnodes): a bend point of
-/// another link, its trunk, which runs from the branch's own output. Pass it
+/// Where a branch hangs from (not in imnodes): a bend point of another link,
+/// its trunk, which runs from the branch's own output. Pass it
 /// to <see cref="NodeEditor.Link(int, int, int, System.ReadOnlySpan{Vector2}, LinkJunction)"/>
 /// or <see cref="NodeEditor.LooseLink(int, int, Vector2, System.ReadOnlySpan{Vector2}, LinkJunction)"/>.
 /// </summary>
@@ -60,7 +60,7 @@ public static partial class NodeEditor
     /// Submits a branch: a link from one attribute's pin to another's, as
     /// <see cref="Link(int, int, int, ReadOnlySpan{Vector2})"/>, that hangs
     /// from <paramref name="junction"/> rather than leaving its output pin
-    /// (plan step W6; not in imnodes).
+    /// (not in imnodes).
     /// </summary>
     /// <param name="id">The link's id.</param>
     /// <param name="startAttributeId">One pin's attribute.</param>
@@ -95,7 +95,7 @@ public static partial class NodeEditor
     /// <summary>
     /// Submits a loose link that hangs from <paramref name="junction"/>
     /// rather than leaving its pin, which must be an output's: a branch left
-    /// loose (plan step W6; not in imnodes). As
+    /// loose (not in imnodes). As
     /// <see cref="LooseLink(int, int, Vector2, ReadOnlySpan{Vector2})"/>
     /// otherwise, and the junction as
     /// <see cref="Link(int, int, int, ReadOnlySpan{Vector2}, LinkJunction)"/>'s.
@@ -115,8 +115,8 @@ public static partial class NodeEditor
     }
 
     /// <summary>
-    /// Whether the link being made branches from a dot on another link (plan
-    /// step W6; not in imnodes): begun with <see cref="ImPatchIO.LinkBranchModifier"/>,
+    /// Whether the link being made branches from a dot on another link (not
+    /// in imnodes): begun with <see cref="ImPatchIO.LinkBranchModifier"/>,
     /// or a branch detached or picked up by its far end. Says which link it
     /// hangs from (its id this frame) and which of that link's bend points,
     /// counted from its output end: a point the press added is reported as

@@ -1,9 +1,8 @@
-// Not from imnodes: labels on links and beside pins (plan step W7,
-// docs/cimnodes-replacement-plan.md §7, the counts on the wire; a departure
-// from imnodes, editor-design §8). The app gives the next link or pin it
-// submits a short text, each frame it wants it shown, and the library draws
-// it on a small tag; the library keeps no label between frames, and an app
-// that sets none draws exactly as before.
+// Not from imnodes: labels on links and beside pins
+// (docs/cable-features.md#labels), such as a channel count on a link. The app
+// gives the next link or pin it submits a short text, each frame it wants it
+// shown, and the library draws it on a small tag; the library keeps no label
+// between frames, and an app that sets none draws exactly as before.
 //
 // A link's tag sits on the middle, by length, of the longest piece of its
 // drawn curve (the curve between two of its knots: its pins or free end, its
@@ -109,8 +108,8 @@ public static partial class NodeEditor
     // ----- placing them
 
     /// <summary>The point half way along a piece of curve, by the length of
-    /// the polyline it is drawn as (drooping, when it sags: plan step W8;
-    /// swinging, when it swings: W9), and that length.</summary>
+    /// the polyline it is drawn as (drooping, when it sags; swinging, when
+    /// it swings), and that length.</summary>
     private static Vector2 MiddleOf(in CubicBezier piece, out float length)
     {
         int segments = piece.NumSegments;
@@ -142,10 +141,10 @@ public static partial class NodeEditor
     /// <summary>
     /// Where a link's label sits: the middle, by length, of the longest piece
     /// of its curve through <paramref name="knots"/> (the first of equal
-    /// pieces), so off every knot; on a sagging link (plan step W8), the
-    /// piece as it hangs. On a swinging link (W9) the longest piece is the
-    /// longest at rest, so the label never hops from piece to piece as the
-    /// link swings, and it sits at the middle of that piece as it swings.
+    /// pieces), so off every knot; on a sagging link, the piece as it hangs.
+    /// On a swinging link the longest piece is the longest at rest, so the
+    /// label never hops from piece to piece as the link swings, and it sits
+    /// at the middle of that piece as it swings.
     /// </summary>
     private static Vector2 LinkLabelAnchor(ReadOnlySpan<Vector2> knots, Vector2 startWay, LinkHang hang)
     {

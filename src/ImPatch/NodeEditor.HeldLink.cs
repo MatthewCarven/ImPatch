@@ -1,8 +1,8 @@
-// Not from imnodes: click-click links (plan step W3,
-// docs/cimnodes-replacement-plan.md §7; a departure from imnodes, editor-design
-// §8). With ImPatchIO.HoldLinksOnClick on, a click on a pin holds a new link
-// from it: it follows the mouse with no button down, and the next press ends
-// it. imnodes makes links by a press, drag and release only.
+// Not from imnodes: click-click links
+// (docs/cable-features.md#click-click-links). With ImPatchIO.HoldLinksOnClick
+// on, a click on a pin holds a new link from it: it follows the mouse with no
+// button down, and the next press ends it. imnodes makes links by a press,
+// drag and release only.
 //
 // The held link is imnodes' link creation (ClickInteractionType.LinkCreation)
 // with LinkCreationState.Held set, so hovering, snapping and drawing are the
@@ -39,8 +39,8 @@ public static unsafe partial class NodeEditor
     /// <summary>
     /// At the release that would drop a link begun from a pin: whether it is
     /// held instead. It is when the link was begun from the pin (or from a
-    /// loose link's plug, plan step W5) rather than by detaching one, and the
-    /// press was a click to hold (<see cref="IsClickToHold"/>).
+    /// loose link's plug) rather than by detaching one, and the press was a
+    /// click to hold (<see cref="IsClickToHold"/>).
     /// </summary>
     private static bool ShouldHoldLink(EditorContext editor) =>
         editor.ClickInteraction.LinkCreation.Type != LinkCreationType.FromDetach && IsClickToHold();
@@ -69,9 +69,9 @@ public static unsafe partial class NodeEditor
     /// A held link, once drawn this frame: a right press or Escape lets it
     /// go; a left press makes it where it snaps to a pin
     /// (<paramref name="canMake"/>: a pin it may join, and no link joins the
-    /// two already), leaves it loose on free canvas with loose ends on (plan
-    /// step W5), and lets it go anywhere else, except in the minimap, which
-    /// moves the view and keeps it held.
+    /// two already), leaves it loose on free canvas with loose ends on, and
+    /// lets it go anywhere else, except in the minimap, which moves the view
+    /// and keeps it held.
     /// </summary>
     private static void UpdateHeldLink(EditorContext editor, bool canMake)
     {
@@ -167,9 +167,8 @@ public static unsafe partial class NodeEditor
     /// <summary>The link being made (dragged or held), from its pin to
     /// <paramref name="endPos"/>, in the style as it is when the editor ends,
     /// outline included; through the bend points of the link it was detached
-    /// from, if any (plan step W4); from its dot, drawn over it, when it
-    /// branches from a link still there (plan step W6); and swinging behind
-    /// the mouse (W9).</summary>
+    /// from, if any; from its dot, drawn over it, when it branches from a
+    /// link still there; and swinging behind the mouse.</summary>
     private static void DrawLinkBeingMade(EditorContext editor, PinData startPin, Vector2 endPos)
     {
         ImPatchContext g = G;

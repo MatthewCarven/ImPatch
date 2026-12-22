@@ -1,9 +1,8 @@
-// Not from imnodes: bend points on links (plan step W4,
-// docs/cimnodes-replacement-plan.md §7; a departure from imnodes, editor-design
-// §8). The app passes a link's points with Link each frame, and the curve
-// passes through them; with ImPatchIO.EditableLinkPoints on, the user adds,
-// drags and removes them, and the library reports each edit for the app to
-// make. The library keeps no points of its own between frames.
+// Not from imnodes: bend points on links (docs/cable-features.md#bend-points).
+// The app passes a link's points with Link each frame, and the curve passes
+// through them; with ImPatchIO.EditableLinkPoints on, the user adds, drags and
+// removes them, and the library reports each edit for the app to make. The
+// library keeps no points of its own between frames.
 //
 // The curve: the link's knots are its output pin, its points from the output
 // end, and its input pin. Between two knots runs one cubic piece, its handles
@@ -66,7 +65,7 @@ public static partial class NodeEditor
     /// knots may be in screen or grid space, since the shape is the same in
     /// both. With two knots and no slack, it is imnodes' own curve. Needs no
     /// context. An app can use it to place things on a link, and tests to
-    /// find one. Plan step W10; not in imnodes.
+    /// find one. Not in imnodes.
     /// </summary>
     public static Vector2 GetLinkCurvePoint(ReadOnlySpan<Vector2> knots, int piece, float t, float slack = 0f)
     {
@@ -115,12 +114,11 @@ public static partial class NodeEditor
     /// <summary>
     /// As <see cref="GetLinkPiece(ReadOnlySpan{Vector2}, int, float)"/>, the
     /// curve leaving its first knot on <paramref name="startWay"/> rather than
-    /// level: a branch leaves its dot on the way its trunk runs there (plan
-    /// step W6). With its slack above zero the piece sags by its own
-    /// horizontal span (<see cref="SagFor"/>, plan step W8): each piece hangs
-    /// between its two knots as a cable between two pegs, and still leaves
-    /// and reaches them on the same ways. With its rope swinging (W9), it
-    /// swings, its knots staying put.
+    /// level: a branch leaves its dot on the way its trunk runs there. With
+    /// its slack above zero the piece sags by its own horizontal span
+    /// (<see cref="SagFor"/>): each piece hangs between its two knots as a
+    /// cable between two pegs, and still leaves and reaches them on the same
+    /// ways. With its rope swinging, it swings, its knots staying put.
     /// </summary>
     internal static CubicBezier GetLinkPiece(
         ReadOnlySpan<Vector2> knots, int piece, float lineSegmentsPerLength, Vector2 startWay, LinkHang hang = default)
@@ -278,9 +276,9 @@ public static partial class NodeEditor
     }
 
     /// <summary>
-    /// A link with bend points, drawn through them, or a branch (plan step
-    /// W6), drawn from its dot; with points editable, the points too, while
-    /// the link is hovered or selected or one of its points is dragged.
+    /// A link with bend points, drawn through them, or a branch, drawn from
+    /// its dot; with points editable, the points too, while the link is
+    /// hovered or selected or one of its points is dragged.
     /// </summary>
     private static void DrawLinkWithPoints(
         EditorContext editor, int linkIdx, PinData startPin, PinData endPin, bool hovered, bool selected,
@@ -325,7 +323,7 @@ public static partial class NodeEditor
     /// <summary>
     /// With points editable, the nearest bend point of any link within
     /// <see cref="ImPatchStyle.LinkPointHoverRadius"/> of the mouse, and with
-    /// loose ends on (plan step W5), the nearest loose link's plug within
+    /// loose ends on, the nearest loose link's plug within
     /// <see cref="ImPatchStyle.LooseEndHoverRadius"/> of its free end, the
     /// nearer of the two winning: its link's slot (or -1), and a point's
     /// index in <paramref name="pointIdx"/> (or -1; a plug sets
@@ -427,8 +425,8 @@ public static partial class NodeEditor
     }
 
     /// <summary>Where the curve through the knots passes nearest the mouse,
-    /// as drawn (sagging, plan step W8, and swinging, W9), and on which piece
-    /// (the first, where two are as near).</summary>
+    /// as drawn (sagging and swinging), and on which piece (the first, where
+    /// two are as near).</summary>
     private static void NearestPlaceOnLink(
         ReadOnlySpan<Vector2> knots, Vector2 startWay, LinkHang hang, out int nearestPiece, out Vector2 nearest)
     {
@@ -502,9 +500,9 @@ public static partial class NodeEditor
     /// After a node drag has moved the selected nodes this frame: with
     /// points editable, the bend points of every link whose two nodes both
     /// moved go with them, by as far as its start node went (a link with one
-    /// node left behind keeps its points where they are); with loose ends on
-    /// (plan step W5), every loose link hanging from a moved node goes with
-    /// it, free end and points.
+    /// node left behind keeps its points where they are); with loose ends on,
+    /// every loose link hanging from a moved node goes with it, free end and
+    /// points.
     /// </summary>
     private static void TranslateLinkPointsWithNodes(EditorContext editor)
     {

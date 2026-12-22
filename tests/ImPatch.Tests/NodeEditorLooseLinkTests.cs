@@ -6,7 +6,7 @@ using Hexa.NET.ImGui;
 namespace ImPatch.Tests;
 
 /// <summary>
-/// Loose links (plan step W5, editor-design §8), headless, frame by frame.
+/// Loose links (docs/cable-features.md#loose-links), headless, frame by frame.
 /// The bench is the app: it keeps its loose links (each a start attribute,
 /// a free end and bend points, in grid space), submits them with
 /// <see cref="NodeEditor.LooseLink(int, int, Vector2, ReadOnlySpan{Vector2})"/>,
@@ -148,8 +148,8 @@ public sealed class NodeEditorLooseLinkTests
         Assert.Equal((1, 0, 0), (bench.DroppedCount, bench.LeftLooseCount, bench.CreatedCount));
     }
 
-    /// <summary>A held link (plan step W3) clicked on empty canvas is left
-    /// loose there; clicked on a node it is dropped, as before.</summary>
+    /// <summary>A held link clicked on empty canvas is left loose there;
+    /// clicked on a node it is dropped, as before.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -471,8 +471,8 @@ public sealed class NodeEditorLooseLinkTests
 
     /// <summary>
     /// With <see cref="ImPatchIO.HoldLinksOnClick"/>, a Ctrl+click on a link
-    /// detaches its end and holds it (W3 put it straight back, as imnodes'
-    /// detach does), and a click on a pin plugs it in.
+    /// detaches its end and holds it (with loose ends off it goes straight
+    /// back, as imnodes' detach does), and a click on a pin plugs it in.
     /// </summary>
     [Fact]
     public void ACtrlClickDetachHoldsTheEnd()
@@ -613,10 +613,11 @@ public sealed class NodeEditorLooseLinkTests
 
     // ----- allocation -----
 
-    /// <summary>Warm frames allocate nothing (the plan's rule for the
-    /// library) hovering a plug, picking a loose link up and leaving it loose
-    /// elsewhere, holding it by a click and leaving it loose by another,
-    /// moving its node, and box selecting it, the minimap shown.</summary>
+    /// <summary>Warm frames allocate nothing (the library's rule:
+    /// docs/frame-and-threads.md#allocation) hovering a plug, picking a loose
+    /// link up and leaving it loose elsewhere, holding it by a click and
+    /// leaving it loose by another, moving its node, and box selecting it,
+    /// the minimap shown.</summary>
     [Fact]
     public void WarmFramesAllocateNothing()
     {

@@ -108,8 +108,8 @@ public static unsafe partial class NodeEditor
                 }
             }
 
-            // With a link held, no node's control takes the mouse (plan
-            // step W3, NodeEditor.HeldLink.cs).
+            // With a link held, no node's control takes the mouse
+            // (NodeEditor.HeldLink.cs).
             HoldTheMouseForTheHeldLink(editor);
         }
     }
@@ -134,11 +134,11 @@ public static unsafe partial class NodeEditor
             editor.GridContentBounds = ScreenSpaceToGridSpace(editor, g.CanvasRectScreenSpace);
         }
 
-        // Every link is submitted: which branches hang from which links (plan step W6).
+        // Every link is submitted: which branches hang from which links.
         ResolveJunctions(editor);
 
         // Detect ImGui interaction first, because it blocks interaction with the rest of the UI
-        // (but a press with a link held ends the link, whatever it lands on: plan step W3)
+        // (but a press with a link held ends the link, whatever it lands on)
 
         if (g.LeftMouseClicked && ImGui.IsAnyItemActive() && !editor.ClickInteraction.LinkCreation.Held)
         {
@@ -173,7 +173,7 @@ public static unsafe partial class NodeEditor
             if (g.HoveredNodeIdx == -1)
             {
                 // A bend point takes the mouse before any link's curve, but
-                // not from a pin (plan step W4).
+                // not from a pin.
                 if (g.HoveredPinIdx == -1)
                 {
                     g.HoveredLinkIdx = ResolveHoveredLinkPoint(editor, out g.HoveredLinkPointIdx);
@@ -196,9 +196,9 @@ public static unsafe partial class NodeEditor
         }
 
         // The pins stand where they are drawn this frame: the links' ropes
-        // take a step (plan step W9) before the links are drawn. Not on a
-        // frame ImGui skips, whose pins all measure at their nodes' corners:
-        // nothing has moved.
+        // take a step before the links are drawn. Not on a frame ImGui
+        // skips, whose pins all measure at their nodes' corners: nothing has
+        // moved.
         if (!g.CanvasSkipped)
         {
             StepLinkSwing(editor);
@@ -216,8 +216,8 @@ public static unsafe partial class NodeEditor
             }
         }
 
-        // The links' labels, over the links (plan step W7), and the dots
-        // branches hang from over both (plan step W6).
+        // The links' labels, over the links, and the dots branches hang from
+        // over both.
         DrawLinkLabels(editor);
         DrawJunctionDots(editor);
 
@@ -237,8 +237,8 @@ public static unsafe partial class NodeEditor
 
         if (!IsMiniMapHovered())
         {
-            // With a link held, a press begins nothing but a pan (plan step
-            // W3): the held link takes every other press.
+            // With a link held, a press begins nothing but a pan: the held
+            // link takes every other press.
             if (IsHoldingLink(editor))
             {
                 if (g.AltMouseClicked && MouseInCanvas())
@@ -269,9 +269,9 @@ public static unsafe partial class NodeEditor
                 BeginCanvasInteraction(editor);
             }
 
-            // Not for a held link (plan step W3): no button is down, so the
-            // mouse may leave the canvas without meaning to pan it. A bend
-            // point dragged pans, as a node does (plan step W4).
+            // Not for a held link: no button is down, so the mouse may leave
+            // the canvas without meaning to pan it. A bend point dragged
+            // pans, as a node does.
             bool shouldAutoPan =
                 editor.ClickInteraction.Type == ClickInteractionType.BoxSelection ||
                 (editor.ClickInteraction.Type == ClickInteractionType.LinkCreation && !IsHoldingLink(editor)) ||
@@ -382,6 +382,10 @@ public static unsafe partial class NodeEditor
         ImPatchContext g = G;
         Check.Assert(g.CurrentScope == Scope.Node, "EndNode without BeginNode (or inside an attribute)");
         g.CurrentScope = Scope.Editor;
+
+        // A pin label no pin of this node took ends with the node, so the
+        // next node's first pin doesn't take it.
+        g.NextPinLabel = null;
 
         EditorContext editor = Editor;
 
@@ -559,7 +563,7 @@ public static unsafe partial class NodeEditor
     /// Submits a link that bends through <paramref name="points"/>, as
     /// <see cref="Link(int, int, int)"/> otherwise: its curve passes through
     /// each point, smoothly, leaving and reaching its pins level, and is
-    /// hovered and box-selected piece by piece (plan step W4; not in imnodes).
+    /// hovered and box-selected piece by piece (not in imnodes).
     /// </summary>
     /// <param name="id">The link's id.</param>
     /// <param name="startAttributeId">One pin's attribute.</param>
@@ -602,8 +606,8 @@ public static unsafe partial class NodeEditor
     }
 
     /// <summary>A link's look from the style as it stands now, and its bend
-    /// points (plan step W4) copied for this frame, which count towards the
-    /// content the minimap shows.</summary>
+    /// points copied for this frame, which count towards the content the
+    /// minimap shows.</summary>
     private static void TakeLinkStyleAndPoints(EditorContext editor, LinkData link, ReadOnlySpan<Vector2> points)
     {
         ImPatchContext g = G;
@@ -616,7 +620,7 @@ public static unsafe partial class NodeEditor
         link.LayoutStyle.Thickness = g.Style.LinkThickness;
         link.LayoutStyle.OutlineThickness = g.Style.LinkOutlineThickness;
         link.LayoutStyle.Slack = g.Style.LinkSlack;
-        link.HasJunction = false; // set again by the overloads that take a junction (plan step W6)
+        link.HasJunction = false; // set again by the overloads that take a junction
         TakeLinkLabel(link);
 
         link.Points.Clear();

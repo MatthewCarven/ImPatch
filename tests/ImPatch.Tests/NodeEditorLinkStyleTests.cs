@@ -5,8 +5,9 @@ using Hexa.NET.ImGui;
 namespace ImPatch.Tests;
 
 /// <summary>
-/// The wire looks the library adds to imnodes (plan step W1), headless,
-/// read off the draw lists ImGui renders. Each link takes its thickness at
+/// The wire looks the library adds to imnodes
+/// (docs/cable-features.md#link-thickness-and-outline), headless, read off
+/// the draw lists ImGui renders. Each link takes its thickness at
 /// <see cref="NodeEditor.Link"/>, as it takes its colours, so a value pushed
 /// around one link draws that link alone thicker; and a link can have an
 /// outline, its curve drawn wider under it in a colour of its own, so a link
@@ -191,12 +192,12 @@ public sealed class NodeEditorLinkStyleTests
     }
 
     /// <summary>
-    /// Each state takes its own outline colour (plan step W2), as it takes
-    /// its own colour: the outline pushed for hovering shows only while the
-    /// link is hovered, the one for selection only while it is selected, each
-    /// at the same width; the link's own outline otherwise. So an app can give
-    /// a black link that turns grey on hover a light outline at rest and a dark
-    /// one hovered.
+    /// Each state takes its own outline colour, as it takes its own colour:
+    /// the outline pushed for hovering shows only while the link is hovered,
+    /// the one for selection only while it is selected, each at the same
+    /// width; the link's own outline otherwise. So an app can give a black
+    /// link that turns grey on hover a light outline at rest and a dark one
+    /// hovered.
     /// </summary>
     [Fact]
     public void EachStateTakesItsOwnOutline()
@@ -275,9 +276,10 @@ public sealed class NodeEditorLinkStyleTests
     // ----- allocation -----
 
     /// <summary>
-    /// Warm frames allocate nothing (the plan's rule for the library) with
-    /// thicknesses and outlines pushed per link, hovered, selected and a link
-    /// being made with an outline.
+    /// Warm frames allocate nothing (the library's rule:
+    /// docs/frame-and-threads.md#allocation) with thicknesses and outlines
+    /// pushed per link, hovered, selected and a link being made with an
+    /// outline.
     /// </summary>
     [Fact]
     public void WarmFramesAllocateNothing()

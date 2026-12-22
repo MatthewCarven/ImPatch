@@ -6,7 +6,7 @@ using Hexa.NET.ImGui;
 namespace ImPatch.Tests;
 
 /// <summary>
-/// Sag (plan step W8, editor-design §8): a link a little longer than its
+/// Sag (docs/cable-features.md#sag): a link a little longer than its
 /// straight path hangs, each piece between its knots drooping by its own
 /// horizontal span (<see cref="ImPatchStyle.LinkSlack"/>). First the curve on
 /// its own; then, headless and frame by frame, what is drawn, hovered, box
@@ -44,7 +44,7 @@ public sealed class NodeEditorSagTests
 
     /// <summary>How near a drawn vertex lies to a point the curve passes
     /// through at a vertex of its polyline: a 3 px anti-aliased stroke has
-    /// none on its centre line (W4's note).</summary>
+    /// none on its centre line.</summary>
     private const float OnTheCurve = 3.5f;
 
     private static int In(int node) => node * 10;
@@ -148,9 +148,9 @@ public sealed class NodeEditorSagTests
     }
 
     /// <summary>A level link hangs about its slack longer than its straight
-    /// path (Matthew's measure of it: the extra length over the direct
-    /// path), its middle lower by its sag; turned round (from its input) it
-    /// is the same curve.</summary>
+    /// path (slack measured as the extra length over the direct path), its
+    /// middle lower by its sag; turned round (from its input) it is the same
+    /// curve.</summary>
     [Theory]
     [InlineData(0.01f)]
     [InlineData(0.05f)]
@@ -184,8 +184,8 @@ public sealed class NodeEditorSagTests
     /// A piece droops by its horizontal span, not its length: one running
     /// straight down droops not at all, a steep one a little. Drooping by its
     /// length, a steep piece running level into an input dipped below the
-    /// jack and hooked back up (W8 saw it in a hidden screenshot: a branch
-    /// down to a VCA at 10 %); by its span it never does.
+    /// jack and hooked back up (as a branch run steeply down to an input did
+    /// at 10 %); by its span it never does.
     /// </summary>
     [Fact]
     public void APieceRunningStraightDownDoesNotSagAndASteepOneNeverHooksBelowItsJack()
@@ -349,9 +349,9 @@ public sealed class NodeEditorSagTests
 
     /// <summary>
     /// A branch hangs from its dot on the sagging trunk (here a sharp,
-    /// lopsided corner, W6's lesson): the trunk still passes through the dot,
-    /// sagging on its long piece; the branch leaves the dot on the way the
-    /// trunk runs there, and sags itself.
+    /// lopsided corner, so the way there is far from level): the trunk still
+    /// passes through the dot, sagging on its long piece; the branch leaves
+    /// the dot on the way the trunk runs there, and sags itself.
     /// </summary>
     [Fact]
     public void ABranchLeavesItsDotOnTheSaggingTrunksWayAndSagsItself()
@@ -580,8 +580,9 @@ public sealed class NodeEditorSagTests
         Assert.True(Vector2.Distance(centre, ArcMiddle(tight)) > hangs.Sag - 5f, "the label sits where the link ran tight");
     }
 
-    /// <summary>On a sharp, lopsided corner (W6's lesson) the label sits half
-    /// way along the long piece as it hangs.</summary>
+    /// <summary>On a sharp, lopsided corner (a straight scene can't tell the
+    /// candidate places apart) the label sits half way along the long piece
+    /// as it hangs.</summary>
     [Fact]
     public void OnASharpLopsidedCornerTheLabelSitsHalfWayAlongTheLongPieceAsItHangs()
     {

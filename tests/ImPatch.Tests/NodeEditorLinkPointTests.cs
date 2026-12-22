@@ -6,8 +6,8 @@ using Hexa.NET.ImGui;
 namespace ImPatch.Tests;
 
 /// <summary>
-/// Bend points on links (plan step W4, editor-design §8), headless, frame by
-/// frame. The bench is the app: it keeps each link's points in grid space,
+/// Bend points on links (docs/cable-features.md#bend-points), headless, frame
+/// by frame. The bench is the app: it keeps each link's points in grid space,
 /// passes them with <see cref="NodeEditor.Link(int, int, int, ReadOnlySpan{Vector2})"/>
 /// and makes the edits <see cref="NodeEditor.GetLinkPointEdits"/> reports, as
 /// the editor does. Three nodes in a row, each with an input pin, a button,
@@ -169,10 +169,10 @@ public sealed class NodeEditorLinkPointTests
 
     /// <summary>
     /// <see cref="NodeEditor.GetLinkCurvePoint"/>, the public way to find a
-    /// point on a link (plan step W10), is the curve the library draws: each
-    /// piece from its knot to the next, the same points as the pieces the
-    /// library builds, drooped by a slack as they are; a drawn link runs
-    /// through them and the mouse there hovers it. Bad knots or pieces throw.
+    /// point on a link, is the curve the library draws: each piece from its
+    /// knot to the next, the same points as the pieces the library builds,
+    /// drooped by a slack as they are; a drawn link runs through them and the
+    /// mouse there hovers it. Bad knots or pieces throw.
     /// </summary>
     [Fact]
     public void GetLinkCurvePointIsTheDrawnCurve()
@@ -755,9 +755,9 @@ public sealed class NodeEditorLinkPointTests
         Assert.Equal(0, bench.EditsSeen);
     }
 
-    /// <summary>With a link held (plan step W3), a press on another link's
-    /// point lets the held link go and does nothing else: no drag, no
-    /// selection, no removal on a second press.</summary>
+    /// <summary>With a link held, a press on another link's point lets the
+    /// held link go and does nothing else: no drag, no selection, no removal
+    /// on a second press.</summary>
     [Fact]
     public void APressOnAPointWithALinkHeldLetsItGoAndLeavesThePoint()
     {
@@ -811,10 +811,10 @@ public sealed class NodeEditorLinkPointTests
 
     // ----- allocation -----
 
-    /// <summary>Warm frames allocate nothing (the plan's rule for the
-    /// library) adding, dragging and removing points, moving nodes that
-    /// carry them, box selecting and detaching links with points, the
-    /// minimap shown.</summary>
+    /// <summary>Warm frames allocate nothing (the library's rule:
+    /// docs/frame-and-threads.md#allocation) adding, dragging and removing
+    /// points, moving nodes that carry them, box selecting and detaching
+    /// links with points, the minimap shown.</summary>
     [Fact]
     public void WarmFramesAllocateNothing()
     {

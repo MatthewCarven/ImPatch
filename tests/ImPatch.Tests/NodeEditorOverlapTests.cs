@@ -5,17 +5,18 @@ using Hexa.NET.ImGui;
 namespace ImPatch.Tests;
 
 /// <summary>
-/// The library's two departures from imnodes (plan step N2, editor-design
-/// §8), headless, frame by frame. Where nodes overlap, the topmost node under
-/// the mouse takes it: <see cref="NodeEditor.GetNodeSubmissionOrder"/> gives
-/// the order to begin nodes in, top first, and each node, once ended, holds
-/// the mouse wherever it lies over a node below, so no control of a node
-/// below takes a press meant for the node above. And the canvas counts the
-/// mouse as its own only while its window is hovered (or while a press begun
-/// on it is held), not while it merely has the focus, so a press on another
-/// window over it is that window's alone. Each node here has an input pin, a
-/// button, an empty area and an output pin; the tests place the nodes from
-/// what the first frame laid out, so they don't depend on the font's metrics.
+/// The library's two departures from imnodes
+/// (docs/differences-from-imnodes.md), headless, frame by frame. Where nodes
+/// overlap, the topmost node under the mouse takes it:
+/// <see cref="NodeEditor.GetNodeSubmissionOrder"/> gives the order to begin
+/// nodes in, top first, and each node, once ended, holds the mouse wherever
+/// it lies over a node below, so no control of a node below takes a press
+/// meant for the node above. And the canvas counts the mouse as its own only
+/// while its window is hovered (or while a press begun on it is held), not
+/// while it merely has the focus, so a press on another window over it is
+/// that window's alone. Each node here has an input pin, a button, an empty
+/// area and an output pin; the tests place the nodes from what the first
+/// frame laid out, so they don't depend on the font's metrics.
 /// </summary>
 [Collection(ImGuiContextCollection.Name)]
 public sealed class NodeEditorOverlapTests
@@ -315,12 +316,11 @@ public sealed class NodeEditorOverlapTests
     }
 
     /// <summary>
-    /// Where the focus goes after another window over the canvas (measured,
-    /// for editor-design §7). With the canvas focused, a middle press and
-    /// drag on the window focuses nothing and pans nothing: the focus stays
-    /// on the canvas. So does a left press on its close box. A left press on
-    /// its body gives it the focus, and when it closes the focus goes back to
-    /// the canvas.
+    /// Where the focus goes after presses on another window over the canvas.
+    /// With the canvas focused, a middle press and drag on the window
+    /// focuses nothing and pans nothing: the focus stays on the canvas. So
+    /// does a left press on its close box. A left press on its body gives it
+    /// the focus, and when it closes the focus goes back to the canvas.
     /// </summary>
     [Fact]
     public void AMiddlePressOrACloseLeavesTheFocusOnTheCanvas()
@@ -369,9 +369,10 @@ public sealed class NodeEditorOverlapTests
     // ----- allocation -----
 
     /// <summary>
-    /// Warm frames allocate nothing (the plan's rule for the library): the
-    /// order, the hold over a node below (by the rectangle and by a pin) and
-    /// a press held on it, with another window over the canvas.
+    /// Warm frames allocate nothing (the library's rule:
+    /// docs/frame-and-threads.md#allocation): the order, the hold over a node
+    /// below (by the rectangle and by a pin) and a press held on it, with
+    /// another window over the canvas.
     /// </summary>
     [Fact]
     public void WarmFramesAllocateNothing()

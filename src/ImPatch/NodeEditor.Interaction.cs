@@ -30,18 +30,19 @@ public static partial class NodeEditor
     /// <summary>Whether the mouse is over the canvas, while the canvas's
     /// child window is hovered or a press begun on the canvas is still being
     /// held. Call with the canvas current.</summary>
-    /// <remarks>Not imnodes' rule (plan step N2): imnodes counts the mouse as
-    /// the canvas's while its window is hovered or <em>focused</em>. With the
-    /// canvas focused, a press on another window lying over it (a tool
-    /// window) then reached the canvas beneath as well: it selected, dragged
-    /// or detached what lay there, began a box selection, or panned. A press
-    /// under way (a node or a link dragged, a box, a pan, an ImGui item held)
-    /// counts as before, wherever the canvas's rectangle holds the mouse: a
-    /// drag crosses another window without auto-panning, and a link still
-    /// drops on a pin beside or beneath one. A held link (plan step W3) is no
-    /// press under way: no button is down, so it has the mouse only where
-    /// the canvas is hovered, and a press on another window over the canvas
-    /// never reaches a pin beneath it.</remarks>
+    /// <remarks>Not imnodes' rule
+    /// (docs/differences-from-imnodes.md#the-canvass-hover): imnodes counts
+    /// the mouse as the canvas's while its window is hovered or
+    /// <em>focused</em>. With the canvas focused, a press on another window
+    /// lying over it (a tool window) then reached the canvas beneath as well:
+    /// it selected, dragged or detached what lay there, began a box
+    /// selection, or panned. A press under way (a node or a link dragged, a
+    /// box, a pan, an ImGui item held) counts as before, wherever the
+    /// canvas's rectangle holds the mouse: a drag crosses another window
+    /// without auto-panning, and a link still drops on a pin beside or
+    /// beneath one. A held link is no press under way: no button is down, so
+    /// it has the mouse only where the canvas is hovered, and a press on
+    /// another window over the canvas never reaches a pin beneath it.</remarks>
     private static bool MouseInCanvas()
     {
         EditorContext editor = Editor;
@@ -135,13 +136,13 @@ public static partial class NodeEditor
             detachPinIdx == link.StartPinIdx ? link.EndPinIdx : link.StartPinIdx;
         G.DeletedLinkIdx = linkIdx;
 
-        // The dragged link keeps the detached link's bend points (plan step W4),
-        // and a branch's junction when its output end stays (W6).
+        // The dragged link keeps the detached link's bend points, and a
+        // branch's junction when its output end stays.
         editor.LinkCreationPoints.Clear();
         editor.LinkCreationPoints.AddRange(CollectionsMarshal.AsSpan(link.Points));
         CarryJunction(editor, link, state.LinkCreation.StartPinIdx);
 
-        // Its swing goes on as it is dragged (plan step W9).
+        // Its swing goes on as it is dragged.
         TakeRopeIntoLinkBeingMade(editor, link);
     }
 
@@ -160,11 +161,11 @@ public static partial class NodeEditor
     /// detaches the link at its nearer end; on a pin it detaches (if the pin
     /// allows a drag to) or starts a new link; elsewhere it selects the
     /// link. <paramref name="pinIdx"/> is the hovered pin, or -1. A loose
-    /// link (plan step W5) has only its free end to take off: with loose ends
-    /// on, a press on its plug, or on it with the detach modifier held, picks
-    /// it up. With the branch modifier held (plan step W6), a press on a link
-    /// between two pins, off its pins, begins a branch from it; a branch's
-    /// output end, for the detach modifier, is its dot.</summary>
+    /// link has only its free end to take off: with loose ends on, a press
+    /// on its plug, or on it with the detach modifier held, picks it up.
+    /// With the branch modifier held, a press on a link between two pins,
+    /// off its pins, begins a branch from it; a branch's output end, for the
+    /// detach modifier, is its dot.</summary>
     private static void BeginLinkInteraction(EditorContext editor, int linkIdx, int pinIdx = -1)
     {
         ImPatchContext g = G;
@@ -227,8 +228,8 @@ public static partial class NodeEditor
                     BeginLinkCreation(editor, pinIdx);
                 }
             }
-            // A branch (plan step W6), from the point under the mouse or a
-            // new one; a loose link is no trunk.
+            // A branch, from the point under the mouse or a new one; a loose
+            // link is no trunk.
             else if (g.Io.EditableLinkPoints &&
                      ImPatchIO.IsHeld(g.Io.LinkBranchModifier, ImGui.GetIO()) &&
                      editor.Links.Pool[linkIdx].EndPinIdx != -1 &&
@@ -236,8 +237,8 @@ public static partial class NodeEditor
             {
                 BeginLinkBranch(editor, linkIdx, g.HoveredLinkPointIdx);
             }
-            // Bend points (plan step W4): a press on one drags it, and the
-            // second press of a double-click on the link adds one.
+            // Bend points: a press on one drags it, and the second press of a
+            // double-click on the link adds one.
             else if (g.HoveredLinkPointIdx != -1)
             {
                 BeginLinkPointInteraction(editor, linkIdx, g.HoveredLinkPointIdx);
@@ -325,7 +326,7 @@ public static partial class NodeEditor
             {
                 LinkData link = editor.Links.Pool[linkIdx];
 
-                // A loose link (plan step W5): its curve or its plug.
+                // A loose link: its curve or its plug.
                 if (link.EndPinIdx == -1)
                 {
                     if (RectangleOverlapsLooseLink(editor, link, boxRect))
@@ -343,8 +344,8 @@ public static partial class NodeEditor
                 Vector2 start = GetScreenSpacePinCoordinates(nodeStartRect, pinStart.AttributeRect, pinStart.Type);
                 Vector2 end = GetScreenSpacePinCoordinates(nodeEndRect, pinEnd.AttributeRect, pinEnd.Type);
 
-                // Test (a link with bend points piece by piece, plan step W4,
-                // and a branch from its dot, W6)
+                // Test (a link with bend points piece by piece, and a branch
+                // from its dot)
                 bool overlaps;
                 if (TakesAPath(link))
                 {
@@ -391,8 +392,8 @@ public static partial class NodeEditor
                 }
             }
 
-            // The bend points of links between moved nodes go with them
-            // (plan step W4), and the loose links of a moved node (W5).
+            // The bend points of links between moved nodes go with them, and
+            // the loose links of a moved node.
             if (shouldTranslate && (g.Io.EditableLinkPoints || g.Io.LooseLinkEnds))
             {
                 TranslateLinkPointsWithNodes(editor);
@@ -472,7 +473,7 @@ public static partial class NodeEditor
     {
         ImPatchContext g = G;
         // A held link whose pin was not submitted this frame (its node was
-        // deleted, say) is let go before its slot is freed (plan step W3).
+        // deleted, say) is let go before its slot is freed.
         if (editor.ClickInteraction.LinkCreation.Held &&
             !editor.Pins.InUse[editor.ClickInteraction.LinkCreation.StartPinIdx])
         {
@@ -590,17 +591,16 @@ public static partial class NodeEditor
                     editor.ClickInteraction.LinkCreation.EndPinIdx = -1;
                 }
 
-                // A held link is made by a press, not a release (plan step W3).
+                // A held link is made by a press, not a release.
                 if (editor.ClickInteraction.LinkCreation.Held)
                 {
                     UpdateHeldLink(editor, shouldSnap && maybeDuplicateLinkIdx == -1);
                     break;
                 }
 
-                // With loose ends on (plan step W5): Escape or a right press
-                // lets go of a dragged link as of a held one, and a click that
-                // detached a link holds its end rather than plugging it
-                // straight back.
+                // With loose ends on: Escape or a right press lets go of a
+                // dragged link as of a held one, and a click that detached a
+                // link holds its end rather than plugging it straight back.
                 if (g.Io.LooseLinkEnds)
                 {
                     if (LetsGoOfALink())
@@ -639,8 +639,7 @@ public static partial class NodeEditor
 
                 if (g.LeftMouseReleased)
                 {
-                    // A click on the pin, not a drag: the link is held
-                    // (plan step W3).
+                    // A click on the pin, not a drag: the link is held.
                     if (!createLink && ShouldHoldLink(editor))
                     {
                         editor.ClickInteraction.LinkCreation.Held = true;
@@ -650,7 +649,7 @@ public static partial class NodeEditor
                     editor.ClickInteraction.Type = ClickInteractionType.None;
                     if (!createLink)
                     {
-                        // On free canvas, left loose (plan step W5).
+                        // On free canvas, left loose.
                         if (g.Io.LooseLinkEnds && OverFreeCanvas())
                         {
                             LeaveLinkLoose(editor);
@@ -674,7 +673,7 @@ public static partial class NodeEditor
                 else
                 {
                     // Back to the held link, if the pan began while one was
-                    // held (plan step W3).
+                    // held.
                     editor.ClickInteraction.Type = editor.ClickInteraction.LinkCreation.Held
                         ? ClickInteractionType.LinkCreation
                         : ClickInteractionType.None;
@@ -848,8 +847,8 @@ public static partial class NodeEditor
 
             LinkData link = links.Pool[idx];
 
-            // A loose link (plan step W5) is hovered along its curve, never
-            // by its pin: it has no end to take off there.
+            // A loose link is hovered along its curve, never by its pin: it
+            // has no end to take off there.
             if (link.EndPinIdx == -1)
             {
                 if (g.HoveredPinIdx != -1)
@@ -870,7 +869,7 @@ public static partial class NodeEditor
             PinData endPin = pins.Pool[link.EndPinIdx];
 
             // If there is a hovered pin links can only be considered hovered if they use that pin
-            // (but a branch, plan step W6, is not hovered by the output pin it doesn't reach)
+            // (but a branch is not hovered by the output pin it doesn't reach)
             if (g.HoveredPinIdx != -1)
             {
                 if ((g.HoveredPinIdx == link.StartPinIdx || g.HoveredPinIdx == link.EndPinIdx) &&
@@ -881,8 +880,8 @@ public static partial class NodeEditor
                 continue;
             }
 
-            // A link with bend points is tested piece by piece (plan step W4),
-            // and a branch from its dot (W6).
+            // A link with bend points is tested piece by piece, and a branch
+            // from its dot.
             if (TakesAPath(link))
             {
                 Span<Vector2> knots = LinkKnots(Editor, startPin.Pos, endPin.Pos, startPin.Type, link.Points);

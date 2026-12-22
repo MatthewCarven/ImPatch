@@ -1,9 +1,7 @@
-// Not from imnodes: loose links (plan step W5,
-// docs/cimnodes-replacement-plan.md §7; a departure from imnodes, editor-design
-// §8). A loose link hangs from one pin, its other end free on the canvas with
-// a plug drawn there. The app submits it each frame with LooseLink, as it
-// submits a link with Link, and keeps it: the library keeps none between
-// frames.
+// Not from imnodes: loose links (docs/cable-features.md#loose-links). A loose
+// link hangs from one pin, its other end free on the canvas with a plug drawn
+// there. The app submits it each frame with LooseLink, as it submits a link
+// with Link, and keeps it: the library keeps none between frames.
 //
 // With ImPatchIO.LooseLinkEnds on, a link being made that is let go of on free
 // canvas is reported as left loose (IsLinkLeftLoose) rather than dropped, so
@@ -24,8 +22,8 @@ public static partial class NodeEditor
 {
     /// <summary>
     /// Submits a loose link: one that hangs from one attribute's pin, its
-    /// other end free at <paramref name="end"/>, where a plug is drawn (plan
-    /// step W5; not in imnodes). As <see cref="Link(int, int, int)"/> it is
+    /// other end free at <paramref name="end"/>, where a plug is drawn (not
+    /// in imnodes). As <see cref="Link(int, int, int)"/> it is
     /// drawn under the nodes in the link style as it stands now, and must be
     /// submitted every frame it should exist. Its id shares the links' ids.
     /// </summary>
@@ -39,8 +37,7 @@ public static partial class NodeEditor
 
     /// <summary>
     /// Submits a loose link that bends through <paramref name="points"/>, as
-    /// <see cref="LooseLink(int, int, Vector2)"/> otherwise (plan step W5;
-    /// not in imnodes).
+    /// <see cref="LooseLink(int, int, Vector2)"/> otherwise (not in imnodes).
     /// </summary>
     /// <param name="id">The link's id, unlike any other link's.</param>
     /// <param name="startAttributeId">The attribute whose pin it hangs
@@ -125,8 +122,8 @@ public static partial class NodeEditor
 
     /// <summary>Any link's knots in screen space (<see cref="LinkKnots"/>): a
     /// loose link's free end stands where its other pin would, and a
-    /// branch's dot where its output pin would (plan step W6), with the way
-    /// the curve leaves its first knot.</summary>
+    /// branch's dot where its output pin would, with the way the curve
+    /// leaves its first knot.</summary>
     private static Span<Vector2> KnotsOf(EditorContext editor, LinkData link, out Vector2 startWay)
     {
         PinData startPin = editor.Pins.Pool[link.StartPinIdx];
@@ -241,10 +238,10 @@ public static partial class NodeEditor
         editor.LinkCreationPoints.Clear();
         editor.LinkCreationPoints.AddRange(CollectionsMarshal.AsSpan(link.Points));
 
-        // Its swing goes on as it is dragged (plan step W9).
+        // Its swing goes on as it is dragged.
         TakeRopeIntoLinkBeingMade(editor, link);
 
-        // A loose branch is picked up still hanging from its dot (plan step W6).
+        // A loose branch is picked up still hanging from its dot.
         CarryJunction(editor, link, link.StartPinIdx);
     }
 

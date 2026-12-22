@@ -7,8 +7,8 @@ using Hexa.NET.ImGui;
 namespace ImPatch.Tests;
 
 /// <summary>
-/// Swing (plan step W9, editor-design §8): with <see cref="ImPatchIO.SwingingLinks"/>
-/// on, a link that hangs (W8's slack) is a rope between its knots, left
+/// Swing (docs/cable-features.md#swing): with <see cref="ImPatchIO.SwingingLinks"/>
+/// on, a link that hangs (by its slack) is a rope between its knots, left
 /// behind when they move, swinging back and resting on the curve it hangs in
 /// still. Headless and frame by frame: what swings and what doesn't, how it
 /// settles (exactly onto the still curve), that the same frames give the same
@@ -43,8 +43,8 @@ public sealed class NodeEditorSwingTests
     private const float Slack = 0.05f;
 
     /// <summary>How near a drawn vertex lies to a point the curve passes
-    /// through at a vertex of its polyline (W4's note: a 3 px stroke has no
-    /// vertex on its centre line).</summary>
+    /// through at a vertex of its polyline (a 3 px stroke has no vertex on
+    /// its centre line).</summary>
     private const float OnTheCurve = 3.5f;
 
     /// <summary>Frames enough for any swing in these scenes to die down
@@ -177,8 +177,8 @@ public sealed class NodeEditorSwingTests
     /// A link at rest draws exactly as one that hangs still, vertex for
     /// vertex: before anything moves, and again once a swing set off by a
     /// moved node has died down. So a settled rope lies exactly on the curve
-    /// W8 hangs it in, plain, bent, branched, loose, labelled and on the
-    /// minimap.
+    /// its slack hangs it in, plain, bent, branched, loose, labelled and on
+    /// the minimap.
     /// </summary>
     [Fact]
     public void ItRestsExactlyOnTheCurveItHangsInStill()
@@ -393,9 +393,9 @@ public sealed class NodeEditorSwingTests
 
     /// <summary>
     /// A branch hangs from a moving point on its trunk: with the trunk's
-    /// point dragged (a sharp, lopsided corner, W6's lesson), trunk and
-    /// branch both swing, and every frame both pass through the dot, which
-    /// stays on the point.
+    /// point dragged (a sharp, lopsided corner, as a straight scene can't
+    /// tell the candidate places apart), trunk and branch both swing, and
+    /// every frame both pass through the dot, which stays on the point.
     /// </summary>
     [Fact]
     public void ABranchSwingsFromAMovingPointOnItsTrunkAndBothKeepToTheDot()

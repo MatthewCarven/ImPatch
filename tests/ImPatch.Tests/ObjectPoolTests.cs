@@ -134,7 +134,8 @@ public class ObjectPoolTests
     }
 
     /// <summary>Once warm, a frame of reset, submit and update allocates
-    /// nothing (editor-design §2: a collection pauses the audio thread).</summary>
+    /// nothing (docs/frame-and-threads.md#allocation: a collection would
+    /// pause an app's real-time threads).</summary>
     [Fact]
     public void AWarmFrameAllocatesNothing()
     {

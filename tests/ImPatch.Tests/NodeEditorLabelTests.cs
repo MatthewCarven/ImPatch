@@ -6,14 +6,14 @@ using Hexa.NET.ImGui;
 namespace ImPatch.Tests;
 
 /// <summary>
-/// Labels on links and beside pins (plan step W7, the counts on the wire;
-/// editor-design §8), headless, frame by frame. The bench is the app: it
-/// submits its links each frame (two pins, or a pin and a free end; bend
-/// points; a junction), each in its own colour, with a label and a label
-/// colour of its own when it has them, and gives its pins the labels it
-/// holds. Four nodes, each with an input pin, a button and an output pin:
-/// nodes 1 and 2 level with each other (so a link between them runs
-/// straight and level), node 3 below node 2, node 4 below between them.
+/// Labels on links and beside pins (docs/cable-features.md#labels), headless,
+/// frame by frame. The bench is the app: it submits its links each frame (two
+/// pins, or a pin and a free end; bend points; a junction), each in its own
+/// colour, with a label and a label colour of its own when it has them, and
+/// gives its pins the labels it holds. Four nodes, each with an input pin, a
+/// button and an output pin: nodes 1 and 2 level with each other (so a link
+/// between them runs straight and level), node 3 below node 2, node 4 below
+/// between them.
 /// </summary>
 [Collection(ImGuiContextCollection.Name)]
 public sealed class NodeEditorLabelTests
@@ -110,14 +110,13 @@ public sealed class NodeEditorLabelTests
     }
 
     /// <summary>
-    /// A sharp, lopsided corner (W6's lesson: a straight scene can't tell
-    /// the candidate places apart): a point 60 px straight below node 1's
-    /// output, so the link drops, turns hard and runs to node 3's input. The
-    /// label sits on the middle by length of the long piece, on the curve,
-    /// and the scene keeps it apart from every other place it could have
-    /// gone: the corner, the middle of the whole curve, the middle of the
-    /// long piece's chord, its curve at t = 0.5, and the short piece's
-    /// middle.
+    /// A sharp, lopsided corner (a straight scene can't tell the candidate
+    /// places apart): a point 60 px straight below node 1's output, so the
+    /// link drops, turns hard and runs to node 3's input. The label sits on
+    /// the middle by length of the long piece, on the curve, and the scene
+    /// keeps it apart from every other place it could have gone: the corner,
+    /// the middle of the whole curve, the middle of the long piece's chord,
+    /// its curve at t = 0.5, and the short piece's middle.
     /// </summary>
     [Fact]
     public void OnASharpLopsidedCornerTheLabelSitsHalfWayAlongTheLongPiece()
@@ -154,7 +153,7 @@ public sealed class NodeEditorLabelTests
 
         // On the curve as drawn: the link's own stroke passes under the tag
         // (a 3 px stroke has no vertex on its centre line, but 2.5 px off it,
-        // W4's note, and the tag is placed on whole pixels).
+        // and the tag is placed on whole pixels).
         bench.ClearLabels();
         bench.Settle();
         float off = bench.NearestDrawn(LinkColour, centre);
@@ -192,10 +191,10 @@ public sealed class NodeEditorLabelTests
         return pieces[^1].P3;
     }
 
-    /// <summary>A branch (plan step W6): its label sits on its own curve,
-    /// which starts at its dot on the trunk's way (here a sharp, lopsided
-    /// corner, so the way is far from level), not at its output pin; the
-    /// trunk's label sits on the trunk.</summary>
+    /// <summary>A branch: its label sits on its own curve, which starts at
+    /// its dot on the trunk's way (here a sharp, lopsided corner, so the way
+    /// is far from level), not at its output pin; the trunk's label sits on
+    /// the trunk.</summary>
     [Fact]
     public void ABranchsLabelSitsOnItsOwnCurveFromItsDot()
     {
@@ -239,8 +238,8 @@ public sealed class NodeEditorLabelTests
         Assert.True(Vector2.Distance(centre, expected) < 1.2f, $"twig label at {centre}, its curve's middle is {expected}");
     }
 
-    /// <summary>A loose link (plan step W5): its label sits on the middle of
-    /// its curve's longest piece, which runs to its free end.</summary>
+    /// <summary>A loose link: its label sits on the middle of its curve's
+    /// longest piece, which runs to its free end.</summary>
     [Fact]
     public void ALooseLinksLabelSitsOnItsCurveToItsFreeEnd()
     {
@@ -560,6 +559,22 @@ public sealed class NodeEditorLabelTests
         Assert.False(bench.PinLabelRect(In(2), out _, out _), "the label left over took a pin of the next frame");
     }
 
+    /// <summary>A pin label set in a node after its last pin is gone when
+    /// the node ends: the next node's first pin doesn't take it.</summary>
+    [Fact]
+    public void APinLabelLeftOverInANodeEndsWithIt()
+    {
+        using var bench = new Bench();
+        bench.TrailingPinLabel = "6";
+        bench.TrailingPinLabelNode = 1;
+        bench.Settle();
+        for (int id = 1; id <= 4; id++)
+        {
+            Assert.False(bench.PinLabelRect(In(id), out _, out _), $"node {id}'s input took the label left over in node 1");
+            Assert.False(bench.PinLabelRect(Out(id), out _, out _), $"node {id}'s output took the label left over in node 1");
+        }
+    }
+
     // ----- allocation -----
 
     /// <summary>Warm frames allocate nothing with labels on a plain link, a
@@ -631,8 +646,13 @@ public sealed class NodeEditorLabelTests
         public readonly Dictionary<int, string?> PinLabels = new(16);
 
         /// <summary>A link label set after the last link, and a pin label
-        /// set in node 4 after its last pin: taken by nothing.</summary>
+        /// set in a node (<see cref="TrailingPinLabelNode"/>) after its last
+        /// pin: taken by nothing.</summary>
         public string? TrailingLabel, TrailingPinLabel;
+
+        /// <summary>The node <see cref="TrailingPinLabel"/> is set in: the
+        /// last one drawn, 4, by default.</summary>
+        public int TrailingPinLabelNode = 4;
 
         /// <summary>ImGui's font size pushed round the canvas (an app's zoom),
         /// or none.</summary>
@@ -939,7 +959,7 @@ public sealed class NodeEditorLabelTests
             NodeEditor.EndOutputAttribute();
             _outMin[id] = ImGui.GetItemRectMin();
             _outMax[id] = ImGui.GetItemRectMax();
-            if (id == 4 && TrailingPinLabel is not null) NodeEditor.SetNextPinLabel(TrailingPinLabel);
+            if (id == TrailingPinLabelNode && TrailingPinLabel is not null) NodeEditor.SetNextPinLabel(TrailingPinLabel);
             NodeEditor.EndNode();
         }
 

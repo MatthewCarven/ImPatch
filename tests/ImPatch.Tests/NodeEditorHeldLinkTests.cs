@@ -5,12 +5,12 @@ using Hexa.NET.ImGui;
 namespace ImPatch.Tests;
 
 /// <summary>
-/// Click-click links (plan step W3, editor-design §8), headless, frame by
-/// frame. With <see cref="ImPatchIO.HoldLinksOnClick"/> on, a click on a pin (a
-/// press and release within ImGui's drag threshold) holds a link from it: the
-/// link follows the mouse with no button down, a press on a pin it may join
-/// makes it, and any other press, Escape or a right press lets it go, the
-/// press doing nothing else. The view's own moves (a middle drag, the
+/// Click-click links (docs/cable-features.md#click-click-links), headless,
+/// frame by frame. With <see cref="ImPatchIO.HoldLinksOnClick"/> on, a click
+/// on a pin (a press and release within ImGui's drag threshold) holds a link
+/// from it: the link follows the mouse with no button down, a press on a pin
+/// it may join makes it, and any other press, Escape or a right press lets it
+/// go, the press doing nothing else. The view's own moves (a middle drag, the
 /// minimap) keep it. With the flag off, imnodes' default, a click drops the
 /// link as imnodes does. Three nodes in a row, each with an input pin, a
 /// button, an empty area and an output pin; link 1 joins node 1's output to
@@ -539,9 +539,9 @@ public sealed class NodeEditorHeldLinkTests
 
     // ----- allocation -----
 
-    /// <summary>Warm frames allocate nothing (the plan's rule for the
-    /// library) holding, making and letting go of links every way, the
-    /// minimap shown.</summary>
+    /// <summary>Warm frames allocate nothing (the library's rule:
+    /// docs/frame-and-threads.md#allocation) holding, making and letting go
+    /// of links every way, the minimap shown.</summary>
     [Fact]
     public void WarmFramesAllocateNothing()
     {

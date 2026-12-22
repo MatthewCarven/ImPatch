@@ -5,8 +5,8 @@ namespace ImPatch.Tests;
 
 /// <summary>
 /// README.md's "A frame" runs as written: two nodes, a link between them and
-/// the minimap, with the queries after <see cref="NodeEditor.EndNodeEditor"/>
-/// (plan step W10). If this test has to change, change the README with it.
+/// the minimap, with the queries after <see cref="NodeEditor.EndNodeEditor"/>.
+/// If this test has to change, change the README with it.
 /// </summary>
 [Collection(ImGuiContextCollection.Name)]
 public sealed class ReadmeExampleTests

@@ -31,8 +31,9 @@ public sealed class ImPatchStyle
 
     /// <summary>A link's thickness. Each link takes the value current at its
     /// <see cref="NodeEditor.Link(int, int, int)"/> call (imnodes read one value for every
-    /// link when the editor ended); the link being made, and the minimap's
-    /// scale of each link, follow suit.</summary>
+    /// link when the editor ended), and the minimap scales each link's own;
+    /// the link being made takes the value current when the editor ends, as
+    /// in imnodes.</summary>
     public float LinkThickness = 3f;
     /// <summary>How finely a link's curve is cut into straight lines: segments
     /// per pixel of the straight distance between its ends, at least one.
@@ -53,86 +54,86 @@ public sealed class ImPatchStyle
     /// pixels whatever the zoom, as pins are; the one under the mouse or
     /// being dragged is drawn half as large again. They show only with
     /// <see cref="ImPatchIO.EditableLinkPoints"/> on, while their link is
-    /// hovered or selected (plan step W4). Not in imnodes.</summary>
+    /// hovered or selected. Not in imnodes.</summary>
     public float LinkPointRadius = 4f;
 
     /// <summary>How near the mouse must be to a link's bend point to hover it
     /// (screen pixels). A hovered point takes the press before its link
-    /// does (plan step W4). Not in imnodes.</summary>
+    /// does. Not in imnodes.</summary>
     public float LinkPointHoverRadius = 8f;
 
     /// <summary>The size of the plug drawn at a loose link's free end
     /// (<see cref="NodeEditor.LooseLink(int, int, System.Numerics.Vector2)"/>), in screen pixels whatever the
     /// zoom: its barrel is this tall and half as long again, centred on the
     /// end, and a tip half as long and two fifths as tall points on the way
-    /// the link runs (plan step W5). Not in imnodes.</summary>
+    /// the link runs. Not in imnodes.</summary>
     public float LooseEndPlugSize = 8f;
 
     /// <summary>How near the mouse must be to a loose link's free end to
-    /// hover its plug, in screen pixels (<see cref="ImPatchIO.LooseLinkEnds"/>,
-    /// plan step W5). Not in imnodes.</summary>
+    /// hover its plug, in screen pixels
+    /// (<see cref="ImPatchIO.LooseLinkEnds"/>). Not in imnodes.</summary>
     public float LooseEndHoverRadius = 12f;
 
     /// <summary>The radius of the dot drawn where a branch hangs from its
     /// trunk (<see cref="NodeEditor.Link(int, int, int, System.ReadOnlySpan{System.Numerics.Vector2}, LinkJunction)"/>),
     /// in screen pixels whatever the zoom; half as large again while the
-    /// trunk's bend point under it is hovered or dragged (plan step W6). Not
-    /// in imnodes.</summary>
+    /// trunk's bend point under it is hovered or dragged. Not in
+    /// imnodes.</summary>
     public float JunctionDotRadius = 5f;
 
     /// <summary>
     /// How much longer than its straight path a link hangs, as a fraction
-    /// (0.05 is 5 %), so it sags as a cable would (plan step W8). Each piece
-    /// of the curve between its knots (pins, bend points, a free end, a
-    /// branch's dot) droops below the curve imnodes draws, most at its
-    /// middle, by its horizontal span times √(105 · slack / 256), which
-    /// makes a level piece about <c>slack</c> longer than a straight line;
-    /// so a wider piece droops further, one running straight up or down
-    /// not at all, and the drawing keeps its shape at any zoom. The droop
-    /// is 16 t²(1 − t)² of that along the piece, so the curve leaves and
-    /// reaches every knot as before (level at a pin) and the pieces still
-    /// meet smoothly. Hover, the box selector, the minimap,
-    /// a point added by a double-click, a branch's new point and a label all
-    /// follow the curve as it hangs. Taken per link at
-    /// <see cref="NodeEditor.Link(int, int, int)"/>; the link being made takes the value
-    /// current when the editor ends. Zero, the default (or less), draws and
-    /// hit-tests imnodes' curve exactly. Not in imnodes.
+    /// (0.05 is 5 %), so it sags as a cable would. Each piece of the curve
+    /// between its knots (pins, bend points, a free end, a branch's dot)
+    /// droops below the curve imnodes draws, most at its middle, by its
+    /// horizontal span times √(105 · slack / 256), which makes a level piece
+    /// about <c>slack</c> longer than a straight line; so a wider piece
+    /// droops further, one running straight up or down not at all, and the
+    /// drawing keeps its shape at any zoom. The droop is 16 t²(1 − t)² of
+    /// that along the piece, so the curve leaves and reaches every knot as
+    /// before (level at a pin) and the pieces still meet smoothly. Hover, the
+    /// box selector, the minimap, a point added by a double-click, a branch's
+    /// new point and a label all follow the curve as it hangs. Taken per link
+    /// at <see cref="NodeEditor.Link(int, int, int)"/>; the link being made
+    /// takes the value current when the editor ends. Zero, the default (or
+    /// less), draws and hit-tests imnodes' curve exactly. Not in imnodes.
     /// </summary>
     public float LinkSlack;
 
-    /// <summary>How long a swinging link (<see cref="ImPatchIO.SwingingLinks"/>,
-    /// plan step W9) takes to swing to and fro, in seconds: each point of its
-    /// rope is pulled back towards its place on the curve by a spring with
-    /// this period. Read when the editor ends; below 0.05, 0.05. Not in
+    /// <summary>How long a swinging link (<see cref="ImPatchIO.SwingingLinks"/>)
+    /// takes to swing to and fro, in seconds: each point of its rope is
+    /// pulled back towards its place on the curve by a spring with this
+    /// period. Read when the editor ends; below 0.05, 0.05. Not in
     /// imnodes.</summary>
     public float LinkSwingPeriod = 0.8f;
 
-    /// <summary>How fast a swinging link (plan step W9) dies down: the time,
-    /// in seconds, in which its points' speed falls to about a third (1/e)
-    /// with nothing pulling them; 0 stops a swing at once. Read when the
-    /// editor ends. Not in imnodes.</summary>
+    /// <summary>How fast a swinging link dies down: the time, in seconds, in
+    /// which its points' speed falls to about a third (1/e) with nothing
+    /// pulling them. At 0 a point keeps none of its motion from one step to
+    /// the next, so a link doesn't swing to and fro: the spring alone eases
+    /// it back onto its curve. Read when the editor ends. Not in
+    /// imnodes.</summary>
     public float LinkSwingFade = 0.3f;
 
     /// <summary>The size of the text of link and pin labels
     /// (<see cref="NodeEditor.SetNextLinkLabel"/>, <see cref="NodeEditor.SetNextPinLabel"/>),
     /// in screen pixels, so a label stays legible at any zoom an app gives
     /// its nodes; 0, the default, takes ImGui's current font size when the
-    /// editor ends. Read when the editor ends, for every label (plan step
-    /// W7). Not in imnodes.</summary>
+    /// editor ends. Read when the editor ends, for every label. Not in
+    /// imnodes.</summary>
     public float LabelFontSize;
 
     /// <summary>The room round a label's text inside its tag, each side
-    /// (screen pixels; plan step W7). Not in imnodes.</summary>
+    /// (screen pixels). Not in imnodes.</summary>
     public Vector2 LabelPadding = new(3f, 1f);
 
     /// <summary>How far a pin's label tag starts from the pin's centre, on
-    /// the side away from its node (screen pixels; plan step W7). Not in
-    /// imnodes.</summary>
+    /// the side away from its node (screen pixels). Not in imnodes.</summary>
     public float PinLabelOffset = 8f;
 
     /// <summary>How far a pin's label tag's outline
     /// (<see cref="ImPatchCol.PinLabelOutline"/>) shows each side of it, none
-    /// at 0 (screen pixels; read when the editor ends; plan step W7). Not in
+    /// at 0 (screen pixels; read when the editor ends). Not in
     /// imnodes.</summary>
     public float PinLabelOutlineThickness = 1f;
 
@@ -267,8 +268,8 @@ public sealed class ImPatchStyle
         c[(int)ImPatchCol.LinkOutlineHovered] = c[(int)ImPatchCol.LinkOutline];
         c[(int)ImPatchCol.LinkOutlineSelected] = c[(int)ImPatchCol.LinkOutline];
 
-        // Not in imnodes: labels (plan step W7), white on the tags this
-        // preset's blue links and pins make.
+        // Not in imnodes: labels, white on the tags this preset's blue links
+        // and pins make.
         c[(int)ImPatchCol.LinkLabelText] = Col32(255, 255, 255, 255);
         c[(int)ImPatchCol.PinLabelText] = Col32(255, 255, 255, 255);
         c[(int)ImPatchCol.PinLabelOutline] = Col32(20, 20, 20, 255);
@@ -317,7 +318,7 @@ public sealed class ImPatchStyle
         c[(int)ImPatchCol.LinkOutlineHovered] = c[(int)ImPatchCol.LinkOutline];
         c[(int)ImPatchCol.LinkOutlineSelected] = c[(int)ImPatchCol.LinkOutline];
 
-        // Not in imnodes: labels (plan step W7), white, as on the dark preset.
+        // Not in imnodes: labels, white, as on the dark preset.
         c[(int)ImPatchCol.LinkLabelText] = Col32(255, 255, 255, 255);
         c[(int)ImPatchCol.PinLabelText] = Col32(255, 255, 255, 255);
         c[(int)ImPatchCol.PinLabelOutline] = Col32(20, 20, 20, 255);
@@ -369,8 +370,8 @@ public sealed class ImPatchStyle
         c[(int)ImPatchCol.LinkOutlineHovered] = c[(int)ImPatchCol.LinkOutline];
         c[(int)ImPatchCol.LinkOutlineSelected] = c[(int)ImPatchCol.LinkOutline];
 
-        // Not in imnodes: labels (plan step W7), dark on the pale tags this
-        // light preset's colours make.
+        // Not in imnodes: labels, dark on the pale tags this light preset's
+        // colours make.
         c[(int)ImPatchCol.LinkLabelText] = Col32(30, 30, 30, 255);
         c[(int)ImPatchCol.PinLabelText] = Col32(30, 30, 30, 255);
         c[(int)ImPatchCol.PinLabelOutline] = Col32(255, 255, 255, 255);
@@ -406,11 +407,11 @@ public sealed class ImPatchIO
     public float AutoPanningSpeed = 1000f;
 
     /// <summary>
-    /// Click-click links (plan step W3; not in imnodes): a click on a pin, a
-    /// press and release with the mouse kept within ImGui's drag threshold,
-    /// holds a new link from it. The held link follows the mouse with no
-    /// button down, snapping to pins as a dragged one does, and the next
-    /// press ends it. A left press on a pin it snaps to makes the link
+    /// Click-click links (not in imnodes): a click on a pin, a press and
+    /// release with the mouse kept within ImGui's drag threshold, holds a
+    /// new link from it. The held link follows the mouse with no button
+    /// down, snapping to pins as a dragged one does, and the next press ends
+    /// it. A left press on a pin it snaps to makes the link
     /// (<see cref="NodeEditor.IsLinkCreated(out int, out int)"/>); a left press
     /// anywhere else, a right press, Escape, or its pin no longer being
     /// submitted lets it go (<see cref="NodeEditor.IsLinkDropped(bool)"/>).
@@ -426,7 +427,7 @@ public sealed class ImPatchIO
     public bool HoldLinksOnClick;
 
     /// <summary>
-    /// Editable bend points (plan step W4; not in imnodes). A link's points
+    /// Editable bend points (not in imnodes). A link's points
     /// are the app's, passed to <see cref="NodeEditor.Link(int, int, int, System.ReadOnlySpan{System.Numerics.Vector2})"/>
     /// each frame; the link's curve passes through them whether this is on
     /// or off. On, the user edits them, and the library reports each edit
@@ -442,7 +443,7 @@ public sealed class ImPatchIO
     public bool EditableLinkPoints;
 
     /// <summary>
-    /// Loose link ends (plan step W5; not in imnodes). On:
+    /// Loose link ends (not in imnodes). On:
     /// <list type="bullet">
     /// <item>a link being made that is let go of on free canvas (released
     /// there after a drag, or a held link pressed there; free canvas is
@@ -459,7 +460,8 @@ public sealed class ImPatchIO
     /// link is made from its pin as from a press on the pin, through its
     /// bend points;</item>
     /// <item>with <see cref="HoldLinksOnClick"/> on too, a click that
-    /// detaches a link (with <see cref="LinkDetachWithModifierClick"/> held)
+    /// detaches a link (with <see cref="LinkDetachWithModifierClick"/> held,
+    /// or on a pin with <see cref="AttributeFlags.EnableLinkDetachWithDragClick"/>)
     /// holds the detached end, rather than plugging it straight back;</item>
     /// <item>a node drag carries the free ends and bend points of its loose
     /// links, reported as edits (<see cref="LinkPointEditKind.EndMoved"/>,
@@ -471,8 +473,8 @@ public sealed class ImPatchIO
     public bool LooseLinkEnds;
 
     /// <summary>
-    /// Branching links (plan step W6; not in imnodes). With this modifier
-    /// held, and <see cref="EditableLinkPoints"/> on, a left press on a link
+    /// Branching links (not in imnodes). With this modifier held, and
+    /// <see cref="EditableLinkPoints"/> on, a left press on a link
     /// between two pins starts a new link from the link's output, branching
     /// from a dot on it: from the bend point under the mouse, or from a new
     /// point where the link's curve passes nearest the mouse, added to the
@@ -491,8 +493,8 @@ public sealed class ImPatchIO
     public ModifierKey LinkBranchModifier;
 
     /// <summary>
-    /// Links that swing (plan step W9; not in imnodes). On, a link that
-    /// hangs (<see cref="ImPatchStyle.LinkSlack"/> above zero; a taut one has
+    /// Links that swing (not in imnodes). On, a link that hangs
+    /// (<see cref="ImPatchStyle.LinkSlack"/> above zero; a taut one has
     /// nothing to swing) is a rope between its knots (its pins or free end,
     /// its bend points, a branch's dot, none of which swing): when they move
     /// it is left behind and swings, pulled back towards the curve it hangs

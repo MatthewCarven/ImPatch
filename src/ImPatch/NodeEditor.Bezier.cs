@@ -12,8 +12,8 @@ namespace ImPatch;
 public static partial class NodeEditor
 {
     /// <summary>A link's curve: its four control points and how many straight
-    /// segments draw and test it; and, not in imnodes, how far it droops
-    /// (plan step W8).</summary>
+    /// segments draw and test it; and, not in imnodes, how far it
+    /// droops.</summary>
     internal struct CubicBezier
     {
         public Vector2 P0, P1, P2, P3;
@@ -24,9 +24,9 @@ public static partial class NodeEditor
         /// curve.</summary>
         public float Sag;
 
-        /// <summary>While its link swings (plan step W9), its rope's offsets
-        /// from the hanging curve, in grid pixels; null while it rests, and
-        /// the curve is the cubic and its droop alone.</summary>
+        /// <summary>While its link swings, its rope's offsets from the
+        /// hanging curve, in grid pixels; null while it rests, and the curve
+        /// is the cubic and its droop alone.</summary>
         public Vector2[]? Swing;
 
         /// <summary>Where this piece's points start in <see cref="Swing"/>.</summary>
@@ -41,17 +41,17 @@ public static partial class NodeEditor
         public float SwingReach;
     }
 
-    /// <summary>Whether a curve is not imnodes' own: it sags (plan step W8)
-    /// or swings (W9), so it is drawn through <see cref="EvalCurve"/>'s
-    /// points rather than by ImGui's Bézier calls.</summary>
+    /// <summary>Whether a curve is not imnodes' own: it sags or swings, so it
+    /// is drawn through <see cref="EvalCurve"/>'s points rather than by
+    /// ImGui's Bézier calls.</summary>
     internal static bool Droops(in CubicBezier cb) => cb.Sag != 0f || cb.Swing is not null;
 
     /// <summary>
-    /// How a sagging piece's droop is shared along it (plan step W8): 16
-    /// t²(1 − t)², zero at both ends with no slope there, one at the middle.
-    /// So the curve still leaves and reaches every knot on the way it did,
-    /// level at a pin and along the bisector at a bend point, and the pieces
-    /// still meet smoothly; between, it hangs.
+    /// How a sagging piece's droop is shared along it: 16 t²(1 − t)², zero
+    /// at both ends with no slope there, one at the middle. So the curve
+    /// still leaves and reaches every knot on the way it did, level at a pin
+    /// and along the bisector at a bend point, and the pieces still meet
+    /// smoothly; between, it hangs.
     /// </summary>
     internal static float Droop(float t)
     {
@@ -61,10 +61,10 @@ public static partial class NodeEditor
 
     /// <summary>
     /// The droop at a piece's middle for <paramref name="slack"/> (how much
-    /// longer than its straight path the piece hangs, as a fraction; plan
-    /// step W8): the piece's horizontal span times √(105 · slack / 256). A
-    /// level piece drooping by <see cref="Droop"/> is longer than its chord
-    /// by 256/105 · sag² / chord to first order, so the drawn piece is about
+    /// longer than its straight path the piece hangs, as a fraction): the
+    /// piece's horizontal span times √(105 · slack / 256). A level piece
+    /// drooping by <see cref="Droop"/> is longer than its chord by
+    /// 256/105 · sag² / chord to first order, so the drawn piece is about
     /// <paramref name="slack"/> longer than a straight one. A cable droops
     /// across the way it spans, not along it, so a piece running straight
     /// down droops not at all, and a steep one only a little: drooping by
@@ -78,7 +78,7 @@ public static partial class NodeEditor
     private const float SagPerSlack = 105f / 256f;
 
     /// <summary>A point of the curve: the cubic, its droop when it sags, and
-    /// its rope's offset when it swings (plan step W9). With neither it is
+    /// its rope's offset when it swings. With neither it is
     /// <see cref="EvalCubicBezier"/> exactly.</summary>
     internal static Vector2 EvalCurve(in CubicBezier cb, float t)
     {
@@ -141,8 +141,8 @@ public static partial class NodeEditor
     }
 
     /// <summary>A box round the curve's control points, reaching down as far
-    /// as it sags (not in imnodes, plan step W8) and out as far as it swings
-    /// (W9), grown by the link hover distance.</summary>
+    /// as it sags and out as far as it swings (not in imnodes), grown by the
+    /// link hover distance.</summary>
     internal static Rect GetContainingRectForCubicBezier(in CubicBezier cb)
     {
         Vector2 min = new(ImMin(cb.P0.X, cb.P3.X), ImMin(cb.P0.Y, cb.P3.Y));
@@ -166,8 +166,8 @@ public static partial class NodeEditor
     /// <summary>The curve from an output to an input: it leaves and arrives
     /// horizontally, a quarter of its straight length out. A link that starts
     /// at an input is turned round first. With its slack above zero it sags
-    /// (<see cref="SagFor"/>; plan step W8), and with a rope swinging it
-    /// swings (W9); neither is in imnodes.</summary>
+    /// (<see cref="SagFor"/>), and with a rope swinging it swings; neither is
+    /// in imnodes.</summary>
     internal static CubicBezier GetCubicBezier(
         Vector2 start, Vector2 end, AttributeType startType, float lineSegmentsPerLength, LinkHang hang = default)
     {
@@ -258,8 +258,8 @@ public static partial class NodeEditor
     }
 
     /// <summary>Whether the box selector touches the link: a quick test of
-    /// the box round its ends first (reaching down as far as it sags, plan
-    /// step W8, and out as far as it swings, W9), then its segments.</summary>
+    /// the box round its ends first (reaching down as far as it sags, and out
+    /// as far as it swings), then its segments.</summary>
     internal static bool RectangleOverlapsLink(Rect rectangle, Vector2 start, Vector2 end, AttributeType startType, LinkHang hang = default)
     {
         CubicBezier cubicBezier = GetCubicBezier(start, end, startType, G.Style.LinkLineSegmentsPerLength, hang);

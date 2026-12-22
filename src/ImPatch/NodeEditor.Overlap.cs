@@ -1,11 +1,11 @@
-// Not from imnodes: where nodes overlap, the mouse reaches only the topmost
-// node under it (plan step N2, docs/cimnodes-replacement-plan.md §7; a
-// departure from imnodes, editor-design §8). imnodes stacks nodes by its
-// depth order when it draws them, but it leaves the order their ImGui content
-// is submitted in to the app, and ImGui gives the mouse to the first item
-// submitted under it. So a control of a node behind, submitted first, took a
-// press meant for the node in front of it, and where the front node had no
-// control of its own, any control behind it did.
+// Not from imnodes: where nodes overlap, only the topmost node under the mouse
+// takes it (docs/differences-from-imnodes.md#the-top-node-takes-the-mouse).
+// imnodes stacks nodes by its depth order when it draws them, but it leaves
+// the order their ImGui content is submitted in to the app, and ImGui
+// gives the mouse to the first item submitted under it. So a control of a
+// node behind, submitted first, took a press meant for the node in front of
+// it, and where the front node had no control of its own, any control
+// behind it did.
 
 using System.Numerics;
 using Hexa.NET.ImGui;

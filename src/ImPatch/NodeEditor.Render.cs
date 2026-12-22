@@ -200,7 +200,7 @@ public static partial class NodeEditor
         }
 
         DrawPinShape(pin.Pos, pin, pinColor);
-        DrawPinLabel(pin, pinColor); // plan step W7; not in imnodes
+        DrawPinLabel(pin, pinColor); // not in imnodes
     }
 
     private static void DrawNode(EditorContext editor, int nodeIdx)
@@ -308,7 +308,7 @@ public static partial class NodeEditor
             outlineColor = link.ColorStyle.OutlineHovered;
         }
 
-        // A loose link (plan step W5) runs to its free end, with a plug.
+        // A loose link runs to its free end, with a plug.
         if (link.EndPinIdx == -1)
         {
             DrawLooseLink(editor, linkIdx, linkHovered, linkSelected, linkColor, outlineColor);
@@ -318,8 +318,8 @@ public static partial class NodeEditor
         PinData startPin = editor.Pins.Pool[link.StartPinIdx];
         PinData endPin = editor.Pins.Pool[link.EndPinIdx];
 
-        // A link with bend points (plan step W4) bends through them, and a
-        // branch (W6) leaves its dot.
+        // A link with bend points bends through them, and a branch leaves
+        // its dot.
         if (TakesAPath(link))
         {
             DrawLinkWithPoints(editor, linkIdx, startPin, endPin, linkHovered, linkSelected, linkColor, outlineColor);
@@ -342,9 +342,8 @@ public static partial class NodeEditor
     /// thickness on each side (not in imnodes, which drew the curve alone,
     /// at the style's thickness). Each link is drawn whole, outline then
     /// curve, so a link crossing an earlier one crosses that one's curve
-    /// with its outline too. A sagging curve (plan step W8), or a swinging
-    /// one (W9), is stroked through its points as the cubic's are, with their
-    /// droop and swing.
+    /// with its outline too. A sagging curve, or a swinging one, is stroked
+    /// through its points as the cubic's are, with their droop and swing.
     /// </summary>
     private static void DrawLinkCurve(
         in CubicBezier cubicBezier, uint color, float thickness, uint outlineColor, float outlineThickness)
@@ -395,10 +394,10 @@ public static partial class NodeEditor
     /// <summary>
     /// Adds a curve's points after its start to the draw list's path: ImGui's
     /// own <c>PathBezierCubicCurveTo</c> for imnodes' curve, which with no
-    /// sag draws exactly as before; for a sagging one (plan step W8), or a
-    /// swinging one (W9), the same points (t = i / segments, as ImGui steps)
-    /// each dropped by its droop and moved by its swing (<see cref="EvalCurve"/>),
-    /// so the stroke is the curve that hover and the box selector test.
+    /// sag draws exactly as before; for a sagging one, or a swinging one, the
+    /// same points (t = i / segments, as ImGui steps) each dropped by its
+    /// droop and moved by its swing (<see cref="EvalCurve"/>), so the stroke
+    /// is the curve that hover and the box selector test.
     /// </summary>
     private static void PathCurveTo(ImDrawListPtr drawList, in CubicBezier cubicBezier)
     {

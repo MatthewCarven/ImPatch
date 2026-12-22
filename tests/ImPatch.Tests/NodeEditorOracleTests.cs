@@ -1448,9 +1448,9 @@ public class NodeEditorOracleTests
 
     /// <summary>
     /// Once warm, a frame of the port allocates nothing on the managed heap
-    /// (the plan's rule for the port, as ImGui's own frames): the script runs
-    /// five times, and in the last two, with every pool, list and map
-    /// already grown, the frames themselves add no bytes. Each pass starts
+    /// (the library's rule, as for ImGui's own frames): the script runs five
+    /// times, and in the last two, with every pool, list and map already
+    /// grown, the frames themselves add no bytes. Each pass starts
     /// from the scene's first links again; nodes come and go, and links are
     /// made and destroyed, so freed slots are reused too. Three passes warm
     /// it: at a pass's first frame the links the pass before made still hold

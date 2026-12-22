@@ -560,7 +560,7 @@ public static partial class NodeEditor
     /// <summary>Whether a dragged link was dropped away from a pin this frame.
     /// With <paramref name="includingDetachedLinks"/> false, a link detached
     /// from a pin and dropped doesn't count. A link left loose
-    /// (<see cref="IsLinkLeftLoose"/>, plan step W5) is not dropped.</summary>
+    /// (<see cref="IsLinkLeftLoose"/>) is not dropped.</summary>
     public static bool IsLinkDropped(bool includingDetachedLinks = true) =>
         IsLinkDropped(out _, includingDetachedLinks);
 
@@ -653,8 +653,8 @@ public static partial class NodeEditor
     }
 
     /// <summary>Whether a link was detached from a pin this frame, or a loose
-    /// link picked up by its free end (<see cref="ImPatchIO.LooseLinkEnds"/>,
-    /// plan step W5), and which. The caller deletes it.</summary>
+    /// link picked up by its free end (<see cref="ImPatchIO.LooseLinkEnds"/>),
+    /// and which. The caller deletes it.</summary>
     public static bool IsLinkDestroyed(out int linkId)
     {
         ImPatchContext g = G;

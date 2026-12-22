@@ -5,8 +5,8 @@ using Hexa.NET.ImGui;
 namespace ImPatch.Tests;
 
 /// <summary>
-/// The node library's state, ported from imnodes (plan step N1.1): contexts
-/// and editor contexts, the style's and IO's defaults, the colour, style and
+/// The node library's state, ported from imnodes: contexts and editor
+/// contexts, the style's and IO's defaults, the colour, style and
 /// attribute-flag stacks, node positions, the selection and the per-frame
 /// queries. These run alone, beside the ImGui tests, because the library
 /// keeps one current context, as imnodes does.
@@ -83,9 +83,9 @@ public class NodeEditorStateTests
     {
         uint[] c = NodeEditor.GetStyle().Colors;
         // imnodes' 29, then the library's own link outlines: one, and one
-        // per state (plan step W2), the same colour in every state; then the
-        // label texts (plan step W7), white on this preset's blue tags, and
-        // the pin tags' near-black outline.
+        // per state, the same colour in every state; then the label texts,
+        // white on this preset's blue tags, and the pin tags' near-black
+        // outline.
         Assert.Equal(35, c.Length);
         Assert.Equal(ImPatchCol.MiniMapCanvasOutline + 1, ImPatchCol.LinkOutline);
         Assert.Equal(ImPatchCol.LinkOutline + 1, ImPatchCol.LinkOutlineHovered);
@@ -129,9 +129,9 @@ public class NodeEditorStateTests
         Assert.Equal(0xC8C8C8C8u, style.Colors[(int)ImPatchCol.LinkOutline]);
         Assert.Equal(0xC8C8C8C8u, style.Colors[(int)ImPatchCol.LinkOutlineHovered]);
         Assert.Equal(0xC8C8C8C8u, style.Colors[(int)ImPatchCol.LinkOutlineSelected]);
-        // The label texts (plan step W7): white on the classic preset, dark
-        // grey on the light one's pale tags; the pin tags' outline
-        // near-black, white on the light one.
+        // The label texts: white on the classic preset, dark grey on the
+        // light one's pale tags; the pin tags' outline near-black, white on
+        // the light one.
         Assert.Equal(0xFFFFFFFFu, style.Colors[(int)ImPatchCol.LinkLabelText]);
         Assert.Equal(0xFFFFFFFFu, style.Colors[(int)ImPatchCol.PinLabelText]);
         Assert.Equal(0xFF141414u, style.Colors[(int)ImPatchCol.PinLabelOutline]);
@@ -150,9 +150,9 @@ public class NodeEditorStateTests
         Assert.Equal(0xFFE1E1E1u, NodeEditor.GetStyle().Colors[(int)ImPatchCol.GridBackground]);
     });
 
-    /// <summary>The labels' style values (plan step W7): the font size 0
-    /// (ImGui's own), 3 by 1 px of padding, the pin's tag 8 px from its
-    /// centre with a 1 px outline.</summary>
+    /// <summary>The labels' style values: the font size 0 (ImGui's own), 3 by
+    /// 1 px of padding, the pin's tag 8 px from its centre with a 1 px
+    /// outline.</summary>
     [Fact]
     public void TheLabelStyleValuesHaveTheirDefaults() => WithContext(_ =>
     {

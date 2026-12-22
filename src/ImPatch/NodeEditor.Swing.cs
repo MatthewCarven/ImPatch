@@ -1,14 +1,14 @@
-// Not from imnodes: links that swing as ropes when their knots move (plan
-// step W9, docs/cimnodes-replacement-plan.md §7; a departure from imnodes,
-// editor-design §8). Opt-in (ImPatchIO.SwingingLinks), and only for links that
-// hang (ImPatchStyle.LinkSlack above zero): a taut link has nothing to swing.
+// Not from imnodes: links that swing as ropes when their knots move
+// (docs/cable-features.md#swing). Opt-in (ImPatchIO.SwingingLinks), and only
+// for links that hang (ImPatchStyle.LinkSlack above zero): a taut link has
+// nothing to swing.
 //
 // Each piece of a link's curve between two of its knots (its pins or free
 // end, its bend points, a branch's dot) is a rope of RopePointsPerPiece
 // points, Verlet-integrated: a point's position and its last position, in
 // grid space, so a pan never sets a rope swinging. Each point is pulled
-// towards its place on the curve the link hangs in at rest (W8's: the cubic
-// and its droop), kept from its neighbours by its spacing along that curve
+// towards its place on the curve the link hangs in at rest (the cubic and
+// its droop), kept from its neighbours by its spacing along that curve
 // (so a point swung sideways rises, as a chain's link does), and damped. The
 // knots never swing: they are where the app and the pins put them. When a
 // link's knots move, its rope is left behind and swings; once every point
@@ -68,7 +68,7 @@ public static partial class NodeEditor
     /// with each piece; a link at rest stays at rest. A pan needs no call:
     /// ropes swing in grid space, which a pan doesn't move. Asked for on a
     /// frame ImGui skips, it holds for the next frame laid out.
-    /// (<see cref="ImPatchIO.SwingingLinks"/>, plan step W9; not in imnodes.)
+    /// (<see cref="ImPatchIO.SwingingLinks"/>; not in imnodes.)
     /// </summary>
     public static void CarryLinkSwing()
     {
@@ -81,8 +81,8 @@ public static partial class NodeEditor
     /// being made too: for an app that puts a different graph in the same
     /// editor context (a fresh context starts at rest anyway). Call between
     /// <see cref="BeginNodeEditor"/> and <see cref="EndNodeEditor"/>; asked
-    /// for on a frame ImGui skips, it holds for the next frame laid out. Plan
-    /// step W9; not in imnodes.
+    /// for on a frame ImGui skips, it holds for the next frame laid out. Not
+    /// in imnodes.
     /// </summary>
     public static void SettleLinks()
     {
@@ -116,8 +116,8 @@ public static partial class NodeEditor
     /// screen pixels: 0 while it rests, or doesn't swing
     /// (<see cref="ImPatchIO.SwingingLinks"/> off, or no slack), or isn't
     /// there. An app that redraws only when something changes can redraw
-    /// while any link swings. Call after <see cref="EndNodeEditor"/>. Plan
-    /// step W9; not in imnodes.
+    /// while any link swings. Call after <see cref="EndNodeEditor"/>. Not in
+    /// imnodes.
     /// </summary>
     public static float GetLinkSwing(int linkId)
     {
@@ -147,10 +147,9 @@ public static partial class NodeEditor
 
     // ----- what the curves read
 
-    /// <summary>A link's hang as its curve is built: its slack (plan step
-    /// W8), and its rope while it swings, with the pixels of the space the
-    /// curve is built in per grid pixel (1 on the canvas, the minimap's
-    /// scaling there).</summary>
+    /// <summary>A link's hang as its curve is built: its slack, and its rope
+    /// while it swings, with the pixels of the space the curve is built in per
+    /// grid pixel (1 on the canvas, the minimap's scaling there).</summary>
     internal static LinkHang HangOf(LinkData link, float scale = 1f) =>
         new(link.LayoutStyle.Slack, link.Rope.Swinging ? link.Rope : null, scale);
 
@@ -585,10 +584,9 @@ public static partial class NodeEditor
 }
 
 /// <summary>
-/// How a link's curve hangs as it is built (plan steps W8 and W9): its slack,
-/// and its rope while that swings, with the pixels of the space the curve is
-/// built in per grid pixel. A bare slack converts to one with no rope, as
-/// curves built before W9 took.
+/// How a link's curve hangs as it is built: its slack, and its rope while
+/// that swings, with the pixels of the space the curve is built in per grid
+/// pixel. A bare slack converts to one with no rope.
 /// </summary>
 internal readonly struct LinkHang(float slack, LinkRope? rope = null, float scale = 1f)
 {
@@ -600,7 +598,7 @@ internal readonly struct LinkHang(float slack, LinkRope? rope = null, float scal
 }
 
 /// <summary>
-/// A link's rope (plan step W9): for each piece of its curve,
+/// A link's rope: for each piece of its curve,
 /// <see cref="NodeEditor.RopePointsPerPiece"/> points' positions, last
 /// positions, places on the curve at rest and offsets from them, in grid
 /// space, and the gaps between those places; the knots, start way and slack it last stepped through; and which
