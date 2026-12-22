@@ -425,6 +425,7 @@ public static unsafe partial class NodeEditor
     public static void BeginInputAttribute(int id, PinShape shape = PinShape.CircleFilled) =>
         BeginPinAttribute(id, AttributeType.Input, shape, G.CurrentNodeIdx);
 
+    /// <summary>Ends the attribute <see cref="BeginInputAttribute"/> began.</summary>
     public static void EndInputAttribute() => EndPinAttribute();
 
     /// <summary>Begins an output attribute: its pin sits on the node's right
@@ -432,6 +433,7 @@ public static unsafe partial class NodeEditor
     public static void BeginOutputAttribute(int id, PinShape shape = PinShape.CircleFilled) =>
         BeginPinAttribute(id, AttributeType.Output, shape, G.CurrentNodeIdx);
 
+    /// <summary>Ends the attribute <see cref="BeginOutputAttribute"/> began.</summary>
     public static void EndOutputAttribute() => EndPinAttribute();
 
     /// <summary>Begins an attribute with no pin.</summary>
@@ -448,6 +450,7 @@ public static unsafe partial class NodeEditor
         ImGui.PushID(id);
     }
 
+    /// <summary>Ends the attribute <see cref="BeginStaticAttribute"/> began.</summary>
     public static void EndStaticAttribute()
     {
         ImPatchContext g = G;

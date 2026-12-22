@@ -45,7 +45,7 @@ namespace ImPatch;
 /// <para>Beyond imnodes, the wire looks (plan steps W1 on). Each link takes
 /// its thickness when it is submitted, as it takes its colours, so a
 /// <see cref="PushStyleVar(ImPatchStyleVar, float)"/> of
-/// <see cref="ImPatchStyleVar.LinkThickness"/> around <see cref="Link"/> styles
+/// <see cref="ImPatchStyleVar.LinkThickness"/> around <see cref="Link(int, int, int)"/> styles
 /// that link alone (imnodes read the thickness once, for every link, when
 /// the editor ended). And a link can have an outline, drawn under it in a
 /// colour of its own (<see cref="ImPatchStyleVar.LinkOutlineThickness"/>,
@@ -124,8 +124,11 @@ public static partial class NodeEditor
             SetCurrentContext(null);
     }
 
+    /// <summary>The context the calls work on, or null if none is.</summary>
     public static ImPatchContext? GetCurrentContext() => s_current;
 
+    /// <summary>Makes <paramref name="ctx"/> the context the calls work on
+    /// (null for none), as with more than one ImGui context.</summary>
     public static void SetCurrentContext(ImPatchContext? ctx) => s_current = ctx;
 
     private static void Initialize(ImPatchContext context)
@@ -164,6 +167,10 @@ public static partial class NodeEditor
         }
     }
 
+    /// <summary>Makes an editor context: one canvas's nodes, links, selection,
+    /// panning and minimap. An app with several canvases makes one each and
+    /// sets it with <see cref="EditorContextSet"/> before each
+    /// <see cref="BeginNodeEditor"/>; a context starts with a default one.</summary>
     public static EditorContext EditorContextCreate() => new();
 
     /// <summary>Frees an editor context. C# needs nothing done; this is kept
@@ -172,10 +179,16 @@ public static partial class NodeEditor
     {
     }
 
+    /// <summary>Makes <paramref name="editor"/> the canvas the calls that follow
+    /// work on.</summary>
     public static void EditorContextSet(EditorContext? editor) => G.EditorCtx = editor;
 
+    /// <summary>The current canvas's panning: where the grid's origin is from
+    /// the canvas's top left, in pixels (editor space).</summary>
     public static Vector2 EditorContextGetPanning() => Editor.Panning;
 
+    /// <summary>Sets the current canvas's panning: the grid's origin goes to
+    /// <paramref name="pos"/> from the canvas's top left (editor space).</summary>
     public static void EditorContextResetPanning(Vector2 pos) => Editor.Panning = pos;
 
     /// <summary>Pans so the node's origin is at the canvas's top left. Makes
@@ -191,6 +204,9 @@ public static partial class NodeEditor
 
     // [SECTION] style and IO
 
+    /// <summary>The current context's IO: how the editor reads the mouse and
+    /// keyboard, and the switches for the interactions this library adds.
+    /// Change its fields directly; they are read every frame.</summary>
     public static ImPatchIO GetIO() => G.Io;
 
     /// <summary>The current context's style. See <see cref="ImPatchStyle"/> for
@@ -201,8 +217,12 @@ public static partial class NodeEditor
     /// style when <paramref name="dest"/> is null).</summary>
     public static void StyleColorsDark(ImPatchStyle? dest = null) => (dest ?? G.Style).SetColorsDark();
 
+    /// <summary>imnodes' classic colours (on the current context's style when
+    /// <paramref name="dest"/> is null).</summary>
     public static void StyleColorsClassic(ImPatchStyle? dest = null) => (dest ?? G.Style).SetColorsClassic();
 
+    /// <summary>imnodes' light colours (on the current context's style when
+    /// <paramref name="dest"/> is null).</summary>
     public static void StyleColorsLight(ImPatchStyle? dest = null) => (dest ?? G.Style).SetColorsLight();
 
     /// <summary>Sets a colour until the matching <see cref="PopColorStyle"/>.</summary>
@@ -213,6 +233,8 @@ public static partial class NodeEditor
         g.Style.Colors[(int)item] = color;
     }
 
+    /// <summary>Puts back the colour the last <see cref="PushColorStyle"/>
+    /// changed.</summary>
     public static void PopColorStyle()
     {
         ImPatchContext g = G;
@@ -257,6 +279,9 @@ public static partial class NodeEditor
         Check.Assert(false, "PushStyleVar's vector variant called for a variable that is not a vector");
     }
 
+    /// <summary>Puts back the values the last <paramref name="count"/>
+    /// <see cref="PushStyleVar(ImPatchStyleVar, float)"/> calls (of either
+    /// kind) changed, the latest first.</summary>
     public static void PopStyleVar(int count = 1)
     {
         ImPatchContext g = G;
@@ -290,6 +315,8 @@ public static partial class NodeEditor
         g.AttributeFlagStack.Add(g.CurrentAttributeFlags);
     }
 
+    /// <summary>Puts the attribute flags back as they were before the last
+    /// <see cref="PushAttributeFlag"/>.</summary>
     public static void PopAttributeFlag()
     {
         ImPatchContext g = G;
@@ -307,18 +334,26 @@ public static partial class NodeEditor
     // its origin at the window's top left. Editor space has it at the canvas's
     // top left. Grid space is editor space moved by the panning.
 
+    /// <summary>Places a node's origin (its top left corner) at a point in
+    /// screen space. A node the canvas hasn't seen yet is made, so a node can
+    /// be placed before its first <see cref="BeginNode"/>.</summary>
     public static void SetNodeScreenSpacePos(int nodeId, Vector2 screenSpacePos)
     {
         EditorContext editor = Editor;
         ObjectPools.FindOrCreateNode(editor, nodeId).Origin = ScreenSpaceToGridSpace(editor, screenSpacePos);
     }
 
+    /// <summary>Places a node's origin at a point in editor space, from the
+    /// canvas's top left. A node the canvas hasn't seen yet is made.</summary>
     public static void SetNodeEditorSpacePos(int nodeId, Vector2 editorSpacePos)
     {
         EditorContext editor = Editor;
         ObjectPools.FindOrCreateNode(editor, nodeId).Origin = EditorSpaceToGridSpace(editor, editorSpacePos);
     }
 
+    /// <summary>Places a node's origin at a point in grid space, which panning
+    /// doesn't move: the space to keep an app's node positions in. A node the
+    /// canvas hasn't seen yet is made.</summary>
     public static void SetNodeGridSpacePos(int nodeId, Vector2 gridPos) =>
         ObjectPools.FindOrCreateNode(Editor, nodeId).Origin = gridPos;
 
@@ -326,18 +361,24 @@ public static partial class NodeEditor
     public static void SetNodeDraggable(int nodeId, bool draggable) =>
         ObjectPools.FindOrCreateNode(Editor, nodeId).Draggable = draggable;
 
+    /// <summary>Where a node's origin is, in screen space. The node must
+    /// exist.</summary>
     public static Vector2 GetNodeScreenSpacePos(int nodeId)
     {
         EditorContext editor = Editor;
         return GridSpaceToScreenSpace(editor, FindNode(editor, nodeId).Origin);
     }
 
+    /// <summary>Where a node's origin is, in editor space. The node must
+    /// exist.</summary>
     public static Vector2 GetNodeEditorSpacePos(int nodeId)
     {
         EditorContext editor = Editor;
         return GridSpaceToEditorSpace(editor, FindNode(editor, nodeId).Origin);
     }
 
+    /// <summary>Where a node's origin is, in grid space. The node must
+    /// exist.</summary>
     public static Vector2 GetNodeGridSpacePos(int nodeId) => FindNode(Editor, nodeId).Origin;
 
     /// <summary>With <see cref="ImPatchStyleFlags.GridSnapping"/> on, snaps the
@@ -363,12 +404,16 @@ public static partial class NodeEditor
     // Use after EndNodeEditor. Select* expects the object unselected, and
     // ClearNodeSelection(id) / ClearLinkSelection(id) expect it selected.
 
+    /// <summary>How many nodes are selected. Call after
+    /// <see cref="EndNodeEditor"/>.</summary>
     public static int NumSelectedNodes()
     {
         Check.Assert(G.CurrentScope == Scope.None, "call after EndNodeEditor");
         return Editor.SelectedNodeIndices.Count;
     }
 
+    /// <summary>How many links are selected. Call after
+    /// <see cref="EndNodeEditor"/>.</summary>
     public static int NumSelectedLinks()
     {
         Check.Assert(G.CurrentScope == Scope.None, "call after EndNodeEditor");
@@ -393,40 +438,50 @@ public static partial class NodeEditor
             linkIds[i] = editor.Links.Pool[editor.SelectedLinkIndices[i]].Id;
     }
 
+    /// <summary>Deselects every node.</summary>
     public static void ClearNodeSelection() => Editor.SelectedNodeIndices.Clear();
 
+    /// <summary>Deselects one node, which must be selected.</summary>
     public static void ClearNodeSelection(int nodeId)
     {
         EditorContext editor = Editor;
         ClearObjectSelection(editor.Nodes, editor.SelectedNodeIndices, nodeId);
     }
 
+    /// <summary>Deselects every link.</summary>
     public static void ClearLinkSelection() => Editor.SelectedLinkIndices.Clear();
 
+    /// <summary>Deselects one link, which must be selected.</summary>
     public static void ClearLinkSelection(int linkId)
     {
         EditorContext editor = Editor;
         ClearObjectSelection(editor.Links, editor.SelectedLinkIndices, linkId);
     }
 
+    /// <summary>Adds a node to the selection. It must exist and not be
+    /// selected already.</summary>
     public static void SelectNode(int nodeId)
     {
         EditorContext editor = Editor;
         SelectObject(editor.Nodes, editor.SelectedNodeIndices, nodeId);
     }
 
+    /// <summary>Adds a link to the selection. It must exist and not be
+    /// selected already.</summary>
     public static void SelectLink(int linkId)
     {
         EditorContext editor = Editor;
         SelectObject(editor.Links, editor.SelectedLinkIndices, linkId);
     }
 
+    /// <summary>Whether a node is selected.</summary>
     public static bool IsNodeSelected(int nodeId)
     {
         EditorContext editor = Editor;
         return IsObjectSelected(editor.Nodes, editor.SelectedNodeIndices, nodeId);
     }
 
+    /// <summary>Whether a link is selected.</summary>
     public static bool IsLinkSelected(int linkId)
     {
         EditorContext editor = Editor;

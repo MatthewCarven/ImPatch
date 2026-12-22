@@ -17,24 +17,34 @@ namespace ImPatch;
 /// </summary>
 public sealed class ImPatchStyle
 {
+    /// <summary>The distance between the grid's lines, and the step
+    /// <see cref="ImPatchStyleFlags.GridSnapping"/> snaps to, in pixels.</summary>
     public float GridSpacing = 24f;
 
+    /// <summary>The radius of a node's rounded corners.</summary>
     public float NodeCornerRounding = 4f;
+    /// <summary>The room between a node's edge and its content, each side.</summary>
     public Vector2 NodePadding = new(8f, 8f);
+    /// <summary>The thickness of the line round a node
+    /// (<see cref="ImPatchStyleFlags.NodeOutline"/>).</summary>
     public float NodeBorderThickness = 1f;
 
     /// <summary>A link's thickness. Each link takes the value current at its
-    /// <see cref="NodeEditor.Link"/> call (imnodes read one value for every
+    /// <see cref="NodeEditor.Link(int, int, int)"/> call (imnodes read one value for every
     /// link when the editor ended); the link being made, and the minimap's
     /// scale of each link, follow suit.</summary>
     public float LinkThickness = 3f;
+    /// <summary>How finely a link's curve is cut into straight lines: segments
+    /// per pixel of the straight distance between its ends, at least one.
+    /// Hover tests use the same lines.</summary>
     public float LinkLineSegmentsPerLength = 0.1f;
+    /// <summary>How near the mouse must be to a link's curve to hover it.</summary>
     public float LinkHoverDistance = 10f;
 
     /// <summary>How far a link's outline (<see cref="ImPatchCol.LinkOutline"/>)
     /// shows on each side of it: the outline is the link's curve drawn
     /// <c>2 × LinkOutlineThickness</c> wider, under the link. Taken per link
-    /// at <see cref="NodeEditor.Link"/>; the link being made takes the value
+    /// at <see cref="NodeEditor.Link(int, int, int)"/>; the link being made takes the value
     /// current when the editor ends. Zero, the default, draws none, as
     /// imnodes. Not in imnodes.</summary>
     public float LinkOutlineThickness;
@@ -52,7 +62,7 @@ public sealed class ImPatchStyle
     public float LinkPointHoverRadius = 8f;
 
     /// <summary>The size of the plug drawn at a loose link's free end
-    /// (<see cref="NodeEditor.LooseLink"/>), in screen pixels whatever the
+    /// (<see cref="NodeEditor.LooseLink(int, int, System.Numerics.Vector2)"/>), in screen pixels whatever the
     /// zoom: its barrel is this tall and half as long again, centred on the
     /// end, and a tip half as long and two fifths as tall points on the way
     /// the link runs (plan step W5). Not in imnodes.</summary>
@@ -84,7 +94,7 @@ public sealed class ImPatchStyle
     /// meet smoothly. Hover, the box selector, the minimap,
     /// a point added by a double-click, a branch's new point and a label all
     /// follow the curve as it hangs. Taken per link at
-    /// <see cref="NodeEditor.Link"/>; the link being made takes the value
+    /// <see cref="NodeEditor.Link(int, int, int)"/>; the link being made takes the value
     /// current when the editor ends. Zero, the default (or less), draws and
     /// hit-tests imnodes' curve exactly. Not in imnodes.
     /// </summary>
@@ -150,6 +160,8 @@ public sealed class ImPatchStyle
     /// <summary>The minimap's distance from the canvas edge.</summary>
     public Vector2 MiniMapOffset = new(4f, 4f);
 
+    /// <summary>The grid and outline switches. The node outline and grid lines
+    /// are on by default.</summary>
     public ImPatchStyleFlags Flags = ImPatchStyleFlags.NodeOutline | ImPatchStyleFlags.GridLines;
 
     /// <summary>The colours, indexed by <see cref="ImPatchCol"/>, packed as
@@ -437,7 +449,7 @@ public sealed class ImPatchIO
     /// inside the canvas, under no pin and no node, and not on the minimap)
     /// is left loose: <see cref="NodeEditor.IsLinkLeftLoose"/> reports where,
     /// and <see cref="NodeEditor.IsLinkDropped(bool)"/> does not. The app
-    /// submits it from the next frame with <see cref="NodeEditor.LooseLink"/>.
+    /// submits it from the next frame with <see cref="NodeEditor.LooseLink(int, int, System.Numerics.Vector2)"/>.
     /// Let go of anywhere else it is dropped, as before;</item>
     /// <item>Escape or a right press lets go of a link being dragged, as of
     /// a held one, reported as dropped;</item>

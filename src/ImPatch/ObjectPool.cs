@@ -147,7 +147,7 @@ internal struct LinkLayoutStyle
 /// points.</summary>
 internal sealed class LinkData : PoolObject
 {
-    /// <summary>The link's pins. A loose link (<see cref="NodeEditor.LooseLink"/>,
+    /// <summary>The link's pins. A loose link (<see cref="NodeEditor.LooseLink(int, int, System.Numerics.Vector2)"/>,
     /// plan step W5) has no end pin: <see cref="EndPinIdx"/> is -1, and
     /// <see cref="LooseEnd"/> is where its free end lies.</summary>
     public int StartPinIdx, EndPinIdx;
