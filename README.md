@@ -113,11 +113,21 @@ on the canvas goes on.
 | Junctions: a link branches from a point on another link from the same output | A `LinkJunction` with `Link` or `LooseLink`; `ImPatchIO.LinkBranchModifier`; `IsLinkBranching` |
 | Labels on links and beside pins | `SetNextLinkLabel`, `SetNextPinLabel`; `TryGetLinkLabelRect`, `TryGetPinLabelRect` |
 | Sag: links hang like cables | `ImPatchStyle.LinkSlack` (`ImPatchStyleVar.LinkSlack`) |
-| Swing: hanging links swing like ropes when their ends move, and rest when nothing has moved (a frame ImGui skips, such as a minimised window's, moves nothing) | `ImPatchIO.SwingingLinks`, `LinkSwingStep`; `ImPatchStyle.LinkSwingPeriod`, `LinkSwingFade`; `CarryLinkSwing`, `SettleLinks`, `GetLinkSwing` |
+| Swing: hanging links swing like ropes when their ends move, and rest when nothing has moved (a frame ImGui skips, such as a minimised window's, moves nothing) | `ImPatchIO.SwingingLinks`, `LinkSwingStep`; `ImPatchStyle.LinkSwingPeriod`, `LinkSwingFade`; `CarryLinkSwing`, `SettleLinks`, `GetLinkSwing`, `GetSwingOfLinkBeingMade` |
 | A shake: every hanging link flails and drops back into place, for a window coming back from minimised, say | `ShakeLinks` (swing on) |
 | Where a link's curve runs, to place things on it | `GetLinkCurvePoint` |
 
 Every member's doc comment gives its exact rules.
+
+## Docs
+
+- [Differences from imnodes](docs/differences-from-imnodes.md): what is
+  ported, how the API differs, and where the behaviour does.
+- [Cable features](docs/cable-features.md): a guide to each feature, what
+  the app submits and what ImPatch reports.
+- [Frames, threads and allocation](docs/frame-and-threads.md): how an app
+  drives a frame, from which thread, and what allocates.
+- [Changelog](CHANGELOG.md).
 
 ## Building and testing
 
@@ -130,21 +140,27 @@ The tests run headless: each one draws in an ImGui context in process, with
 no window and no GPU, and checks the draw lists and what the library
 reports. `NodeEditorOracleTests` replays a long scripted session frame by
 frame against recordings of native imnodes, in
-`tests/ImPatch.Tests/Reference/nodeoracle/`. To change on purpose what the
-library draws there, set `IMPATCH_RERECORD_ORACLE=1` and run that test. It
-writes new recordings into the source tree and then fails, so a rerecording
-can't pass unnoticed. Review the diff, commit it, and run again without the
-variable. CI builds and tests on Windows, where the recordings were made.
+`tests/ImPatch.Tests/Reference/nodeoracle/`. The recordings are bit for
+bit, and native ImGui's floating point differs a little between Intel and
+AMD CPUs, so there is a set for each (`intel/`, `amd/`). The test reads the
+set for the CPU it runs on, and a CPU with no set fails with a message on
+how to make one.
+
+To change on purpose what the library draws there, set
+`IMPATCH_RERECORD_ORACLE=1` and run that test. It writes this CPU's set
+into the source tree and then fails, so a rerecording can't pass
+unnoticed. Review the diff, commit it, and run again without the variable.
+Then rerecord the other CPU's set on such a CPU. GitHub's Windows runners
+are AMD, so a CI job can record it. CI builds, tests and packs on Windows.
 
 ## Where it came from
 
 ImPatch was written for CSharpSynthRack, the patch editor of a modular
 synthesizer, where it began as `CSharpSynthRack.Nodes`. Its history came
-across with it. Comments name the step that added each feature, from that
-project's plan: N1 for the port, N2 for the two fixes (the canvas's hover
-and the top node), W1 to W9 for the cable features in the table's order,
-and W10 for this repo. The plan and the editor's design notes they cite
-live in that project.
+across with it. Commit messages from that time name the step of that
+project's plan that each change belongs to: N1 for the port, N2 for the
+canvas's hover and the top node, W1 to W9 for the cable features in the
+table's order, and W10 for this repo.
 
 ## Licence
 
