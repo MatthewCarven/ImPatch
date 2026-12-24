@@ -117,6 +117,7 @@ on the canvas goes on.
 | Swing: hanging links swing like ropes when their ends move, and rest when nothing has moved (a frame ImGui skips, such as a minimised window's, moves nothing) | `ImPatchIO.SwingingLinks`, `LinkSwingStep`; `ImPatchStyle.LinkSwingPeriod`, `LinkSwingFade`; `CarryLinkSwing`, `SettleLinks`, `GetLinkSwing`, `GetSwingOfLinkBeingMade` |
 | A shake: every hanging link flails and drops back into place, for a window coming back from minimised, say | `ShakeLinks` (swing on) |
 | Where a link's curve runs, to place things on it | `GetLinkCurvePoint` |
+| A guard against drawing the same picture again: whether a finished frame, the app's own windows included, differs from the last one shown | `FrameGuard` |
 
 Every member's doc comment gives its exact rules.
 
@@ -127,7 +128,8 @@ Every member's doc comment gives its exact rules.
 - [Cable features](docs/cable-features.md): a guide to each feature, what
   the app submits and what ImPatch reports.
 - [Frames, threads and allocation](docs/frame-and-threads.md): how an app
-  drives a frame, from which thread, and what allocates.
+  drives a frame, from which thread, which frames needn't be drawn, and
+  what allocates.
 - [Changelog](CHANGELOG.md).
 
 ## Building and testing

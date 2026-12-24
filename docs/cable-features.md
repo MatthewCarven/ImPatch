@@ -634,6 +634,12 @@ chain's link does. The knots (pins, a free end, bend points, a branch's dot)
 never swing. Once every point is within 0.05 px of its place and moving less
 than that a step, the rope rests, and the link is drawn and hit-tested
 exactly as it hangs still; a resting link costs a comparison of its knots.
+Every link comes to rest. A few would not by themselves: one that doubles
+back can stop with a small fold beside its curve, and one that is slow, or far
+from the grid's origin, can sway on once its damping is too small for a float
+to hold. So a link still off its curve when any swing would have died down,
+6.5 seconds after its knots last moved with the default period and fade, is
+eased onto it.
 
 Switch it on with `NodeEditor.GetIO().SwingingLinks = true` (off by default;
 off, links hang still). Only links with a slack above zero swing.
@@ -668,7 +674,9 @@ from its curve this frame, at its furthest, in pixels: 0 while it rests,
 doesn't swing (swing off, or no slack) or wasn't submitted.
 `GetSwingOfLinkBeingMade()` gives the same for the link being made, 0 when
 there is none. An app that redraws only when something changes can go on
-redrawing while any of these is above zero.
+redrawing while any of these is above zero. To skip the frames that look like
+the last without working out why, use a `FrameGuard`
+([frame-and-threads.md](frame-and-threads.md#a-frame-that-looks-like-the-last)).
 
 Three calls, made between `BeginNodeEditor` and `EndNodeEditor`, act on the
 frame they are made in:

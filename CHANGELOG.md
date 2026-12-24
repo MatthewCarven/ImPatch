@@ -4,6 +4,25 @@ ImPatch's notable changes, newest first. Versions follow
 [Semantic Versioning](https://semver.org/). Before 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Added
+
+- `FrameGuard`: tells an app when a finished ImGui frame is the picture
+  already on the screen, so it can skip the renderer and the present and
+  leave the GPU idle. It covers everything ImGui drew, not only the canvas.
+  An app that doesn't use it runs as before.
+  See [docs/frame-and-threads.md](docs/frame-and-threads.md#a-frame-that-looks-like-the-last).
+
+### Fixed
+
+- Some hanging links never stopped swinging, so an app that redraws while
+  `GetLinkSwing` is above zero never stopped redrawing. A link that doubles
+  back could stop with a small fold a few pixels off its curve; and one far
+  from the grid's origin, or swinging slowly, swayed for good, its damping
+  lost to rounding. A link still off its curve once any swing would have died
+  down (6.5 seconds with the default style) is now eased onto it.
+
 ## 0.1.0 (2026-12-23)
 
 The first version: imnodes ported to C#, with cable features of its own.

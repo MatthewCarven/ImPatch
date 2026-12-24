@@ -3,6 +3,8 @@
   <!-- ImPatch's own tests. They run headless: an ImGui context in process,
        with no window and no renderer (HeadlessImGui.cs). -->
   <PropertyGroup>
+    <!-- For one test's draw callback, a function pointer in Hexa.NET.ImGui -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>

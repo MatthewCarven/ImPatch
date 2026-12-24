@@ -216,6 +216,68 @@ if (wasMinimised && !minimised)
 wasMinimised = minimised;
 ```
 
+## A frame that looks like the last
+
+ImGui builds every frame's draw lists afresh, so neither the app nor ImPatch
+can leave a frame out and keep its picture. But most frames of an idle window
+come out the same as the one before, and drawing and presenting them again is
+where a still window's GPU time goes. A `FrameGuard` finds them. Make one for
+each window, and ask it after `ImGui.Render()`:
+
+```csharp
+var guard = new FrameGuard();
+bool shown = true;
+while (running)
+{
+    // After a frame that wasn't shown, no present paced the loop: wait for
+    // input, a display's frame at the most.
+    ProcessEvents(waitMilliseconds: shown ? 0 : 16);   // the app's own
+
+    ImGui.NewFrame();
+    // ... the app's windows, BeginNodeEditor to EndNodeEditor ...
+    ImGui.Render();
+
+    shown = guard.HasChanged(ImGui.GetDrawData());
+    if (shown)
+    {
+        RenderDrawData(ImGui.GetDrawData());           // the app's renderer
+        SwapBuffers();
+    }
+}
+```
+
+`HasChanged` compares the frame's draw data, byte for byte, with the last
+frame it returned true for: every vertex, index and draw command, and the
+display's size and scale. So it sees a node that moved, a hover, a swinging
+link or a readout in another of the app's windows alike, and two different
+pictures are never taken for one. True means draw this frame and present it.
+False means the screen shows it already.
+
+It can't see everything. Call `Invalidate()` to have the next frame count as
+changed when:
+
+- the window needs its picture again: exposed, resized, restored, moved to
+  another display. Calling it on every window event is simplest;
+- the app changed the pixels of a texture of its own that it draws with
+  ImGui;
+- anything the app draws outside ImGui changed.
+
+A frame with a texture of ImGui's waiting for the renderer (new glyphs, say)
+counts as changed, as the renderer uploads it when it draws. So does every
+frame with a draw callback, which may draw anything.
+
+The frame is still built, which costs CPU time but no GPU time. An app that
+can tell that nothing will change until the next input can stop building
+frames too, and wait: the canvas changes by itself only while a link swings
+(see [cable-features.md](cable-features.md#swing)) and while a drag past its
+edge pans it. Anything that changes a little on every frame, such as a load
+readout with a decimal, makes every frame a new picture: round it, or update
+it a few times a second.
+
+The guard keeps a copy of the last shown frame, in a buffer that grows to
+hold the largest one seen. A canvas of 22 busy nodes came to some 430 KB,
+and took about 0.03 ms to compare.
+
 ## One thread
 
 Use ImPatch from the thread that draws ImGui, and only from that thread.
@@ -246,6 +308,8 @@ from ImPatch's frames.
 - **Lists that keep their capacity.** The selection, the depth order, each
   link's bend points, the frame's edits and the like are cleared and
   refilled, never replaced.
+- **The frame guard.** A `FrameGuard`'s copy of the last shown frame grows to
+  the largest frame it has seen.
 - **Scratch arrays.** Each link's swing buffers start with room for four
   pieces of curve, and grow only past what they have held. The scratch for
   a link's knots starts with room for a few bend points, and the shake's
