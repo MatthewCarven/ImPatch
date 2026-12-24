@@ -17,6 +17,14 @@
 // still, by the same calls. A resting rope costs a comparison of its knots
 // each frame.
 //
+// Two kinds of rope would never get there by themselves. Where a link doubles
+// back, its spacing can hold a small fold beside the curve against the
+// spring. And where a rope is slow, or far from the grid's origin, a step's
+// damping is less than a float can hold there, so it sways for good. So a
+// rope still off its curve once any free swing would have died down
+// (SwingTime) is eased home, its spacing let go. Every rope comes to rest,
+// and an app that draws only while something moves can stop.
+//
 // The ropes step once per EndNodeEditor, by ImPatchIO.LinkSwingStep (1/60 s by
 // default), never by ImGui's measured frame time, so the same frames give
 // the same picture every time. Their buffers belong to each link's slot and
@@ -47,6 +55,16 @@ public static partial class NodeEditor
     /// <summary>A knot that moves less than this (grid pixels) has not moved:
     /// screen positions taken back to grid space can differ by rounding.</summary>
     private const float KnotStill = 1e-3f;
+
+    /// <summary>How many times over a swing falls to about a third (1/e)
+    /// before its rope is eased home whatever it still does
+    /// (<see cref="SwingTime"/>): what is left of a free swing is then a
+    /// twenty-thousandth of it, too small to see.</summary>
+    private const float SwingFades = 10f;
+
+    /// <summary>How fast a rope is eased home, in seconds: the time for its
+    /// distance to fall to about a third (1/e).</summary>
+    private const float EaseTime = 0.07f;
 
     /// <summary>How many times a step pulls each pair of neighbouring points
     /// back towards their spacing along the curve.</summary>
@@ -115,8 +133,9 @@ public static partial class NodeEditor
     /// How far a link swings from its curve this frame, at its furthest, in
     /// screen pixels: 0 while it rests, or doesn't swing
     /// (<see cref="ImPatchIO.SwingingLinks"/> off, or no slack), or isn't
-    /// there. An app that redraws only when something changes can redraw
-    /// while any link swings. Call after <see cref="EndNodeEditor"/>. Not in
+    /// there. Every link comes to rest in the end. An app that redraws only
+    /// when something changes can redraw while any link swings (and see
+    /// <see cref="FrameGuard"/>). Call after <see cref="EndNodeEditor"/>. Not in
     /// imnodes.
     /// </summary>
     public static float GetLinkSwing(int linkId)
@@ -431,6 +450,10 @@ public static partial class NodeEditor
             rope.Swinging = true;
             rope.LastStep = step;
         }
+        if (moved)
+        {
+            rope.SwingAfresh();
+        }
 
         int count = pieces * RopePointsPerPiece;
         Span<Vector2> next = rope.RestScratch.AsSpan(0, count);
@@ -444,11 +467,18 @@ public static partial class NodeEditor
 
         if (step > 0f)
         {
-            Integrate(rope, count, step);
-            KeepSpacing(rope, knots);
+            if (rope.Homing)
+            {
+                EaseHome(rope, count, step);
+            }
+            else
+            {
+                Integrate(rope, count, step);
+                KeepSpacing(rope, knots);
+            }
             rope.LastStep = step;
         }
-        Measure(rope, pieces);
+        Measure(rope, pieces, step);
     }
 
     /// <summary>A rope carried with its curve (<see cref="CarryLinkSwing"/>):
@@ -491,7 +521,7 @@ public static partial class NodeEditor
     private static void Integrate(LinkRope rope, int count, float step)
     {
         ImPatchStyle style = G.Style;
-        float period = style.LinkSwingPeriod > 0.05f ? style.LinkSwingPeriod : 0.05f;
+        float period = SwingPeriod(style);
         float omega = 2f * MathF.PI / period;
         float pull = omega * omega * step * step;
         float fade = style.LinkSwingFade > 0f ? MathF.Exp(-step / style.LinkSwingFade) : 0f;
@@ -502,6 +532,39 @@ public static partial class NodeEditor
             Vector2 now = p[k];
             p[k] = now + (now - previous[k]) * carryOn + (rest[k] - now) * pull;
             previous[k] = now;
+        }
+    }
+
+    /// <summary>
+    /// How long a rope swings after its knots last moved, in seconds, at the
+    /// most: <see cref="SwingFades"/> times what a free swing takes to fall
+    /// to about a third. Damped lightly, that is twice the fade; damped so
+    /// heavily that it only creeps back, the square of the period over the
+    /// fade (over the step, at a fade of 0). Their sum is never less than
+    /// either. 6.5 s with the style's defaults.
+    /// </summary>
+    private static float SwingTime(ImPatchStyle style, float step)
+    {
+        float fade = MathF.Max(style.LinkSwingFade, step);
+        float radian = SwingPeriod(style) / (2f * MathF.PI);
+        return SwingFades * (2f * fade + radian * radian / fade);
+    }
+
+    /// <summary>The style's swing period, at least 0.05 s.</summary>
+    private static float SwingPeriod(ImPatchStyle style) =>
+        style.LinkSwingPeriod > 0.05f ? style.LinkSwingPeriod : 0.05f;
+
+    /// <summary>The step of a rope being eased home: each point goes part of
+    /// the way straight to its place on the curve, its spacing let go, so it
+    /// closes smoothly, with no jump as the rope comes to rest.</summary>
+    private static void EaseHome(LinkRope rope, int count, float step)
+    {
+        float keep = MathF.Exp(-step / EaseTime);
+        Vector2[] p = rope.Positions, previous = rope.Previous, rest = rope.Rest;
+        for (int k = 0; k < count; ++k)
+        {
+            previous[k] = p[k];
+            p[k] = rest[k] + (p[k] - rest[k]) * keep;
         }
     }
 
@@ -555,8 +618,10 @@ public static partial class NodeEditor
     }
 
     /// <summary>The rope's offsets from its curve, the furthest per piece and
-    /// overall; and whether it rests now.</summary>
-    private static void Measure(LinkRope rope, int pieces)
+    /// overall; whether it rests now; and, while it doesn't, whether it is to
+    /// be eased home, having swung for too long (a step of 0 moves nothing,
+    /// and tells nothing).</summary>
+    private static void Measure(LinkRope rope, int pieces, float step)
     {
         Vector2[] p = rope.Positions, previous = rope.Previous, rest = rope.Rest, offsets = rope.Offsets;
         float furthestSqr = 0f, fastestSqr = 0f;
@@ -575,10 +640,19 @@ public static partial class NodeEditor
             furthestSqr = MathF.Max(furthestSqr, reachSqr);
         }
         rope.Furthest = MathF.Sqrt(furthestSqr);
-        if (furthestSqr < RestDistance * RestDistance && fastestSqr < RestDistance * RestDistance)
+        // Eased home, a rope rests at the latest once easing moves it no more:
+        // very far out, a float's next step from home is over RestDistance.
+        if ((furthestSqr < RestDistance * RestDistance && fastestSqr < RestDistance * RestDistance) ||
+            (rope.Homing && step > 0f && fastestSqr == 0f))
         {
             rope.Swinging = false;
             rope.Furthest = 0f;
+            rope.SwingAfresh();
+        }
+        else if (step > 0f && !rope.Homing)
+        {
+            rope.SwungFor += step;
+            rope.Homing = rope.SwungFor >= SwingTime(G.Style, step);
         }
     }
 }
@@ -636,6 +710,12 @@ internal sealed class LinkRope
     /// <summary>Its furthest offset this frame, in grid pixels (0 at rest).</summary>
     public float Furthest;
 
+    /// <summary>How long it has swung since its knots last moved, in
+    /// seconds, and whether that is so long that it won't come to rest by
+    /// itself: it is then eased home.</summary>
+    public float SwungFor;
+    public bool Homing;
+
     /// <summary>The editor's swing frame it was last stepped in (the link
     /// being made's rope).</summary>
     public int SteppedOn = int.MinValue;
@@ -655,6 +735,14 @@ internal sealed class LinkRope
         _trunkPoint = trunkPoint;
     }
 
+    /// <summary>Its knots moved, or it rests: any swing starts its time
+    /// again.</summary>
+    public void SwingAfresh()
+    {
+        SwungFor = 0f;
+        Homing = false;
+    }
+
     /// <summary>Rests, with no knots: the next step starts it at rest
     /// wherever its link is.</summary>
     public void Forget()
@@ -663,6 +751,7 @@ internal sealed class LinkRope
         Swinging = false;
         Furthest = 0f;
         Pieces = 0;
+        SwingAfresh();
     }
 
     /// <summary>Rests on these knots.</summary>
@@ -670,6 +759,7 @@ internal sealed class LinkRope
     {
         Swinging = false;
         Furthest = 0f;
+        SwingAfresh();
         Keep(knots, way, slack);
     }
 

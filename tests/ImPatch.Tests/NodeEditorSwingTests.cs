@@ -529,6 +529,178 @@ public sealed class NodeEditorSwingTests
         Assert.InRange(last, 1e-6f, 0.2f);
     }
 
+    /// <summary>
+    /// Every link comes to rest, wherever its ends are: 216 loose links in a
+    /// fan all round their pins, near and far, at four slacks and bent,
+    /// shaken at a 144 Hz, a 60 Hz and a 20 Hz step. A link that doubles back (its input
+    /// to the left of its output) can have its rope fold a little beside the
+    /// curve, its spacing holding it there against its spring: stopped, a
+    /// few pixels off, it swung for good, and an app that redraws while a
+    /// link swings never stopped drawing.
+    /// </summary>
+    [Theory]
+    [InlineData(0.05f, false)]
+    [InlineData(0.11f, false)]
+    [InlineData(0.11f, true)]
+    [InlineData(0.15f, false)]
+    [InlineData(0.25f, true)]
+    public void EveryLinkComesToRestWhereverItsEndsAre(float slack, bool bent)
+    {
+        foreach (int stepsPerSecond in new[] { 144, 60, 20 })
+        {
+            using Bench bench = ShakenFan(slack, bent, stepsPerSecond);
+            for (int frame = 0; frame < 8 * stepsPerSecond; frame++) bench.Frame(Rest);
+            Cable[] stuck = [.. bench.Cables.Where(c => bench.SwingOf(c.Id) > 0f)];
+            Assert.True(stuck.Length == 0,
+                $"{stuck.Length} of {bench.Cables.Count} links still swing after 8 s at {stepsPerSecond} steps a second, the first {(stuck.Length > 0 ? $"{bench.SwingOf(stuck[0].Id)} px off, moving {Fastest(bench.Rope(stuck[0].Id))} px a step" : "")}");
+        }
+    }
+
+    /// <summary>However far from the grid's origin a link lies, it comes to
+    /// rest. There a float is so coarse that a slow rope's damping is lost to
+    /// rounding, and it swung on for good.</summary>
+    [Theory]
+    [InlineData(3_000)]
+    [InlineData(30_000)]
+    [InlineData(1_000_000)]
+    public void EveryLinkComesToRestHoweverFarOut(int away)
+    {
+        foreach (int stepsPerSecond in new[] { 144, 60 })
+        {
+            using Bench bench = ShakenFan(0.11f, bent: false, stepsPerSecond, new Vector2(away, 0.7f * away));
+            for (int frame = 0; frame < 10 * stepsPerSecond; frame++) bench.Frame(Rest);
+            int swinging = bench.Cables.Count(c => bench.SwingOf(c.Id) > 0f);
+            Assert.True(swinging == 0, $"{swinging} of {bench.Cables.Count} links still swing after 10 s at {stepsPerSecond} steps a second, up to {bench.Cables.Max(c => bench.SwingOf(c.Id))} px off");
+        }
+    }
+
+    /// <summary>A link left folded beside its curve is eased home: nearer
+    /// every frame, by less than a pixel at a time, so nothing is seen to
+    /// jump, and it then rests.</summary>
+    [Fact]
+    public void AFoldedLinkIsEasedHomeWithNoJump()
+    {
+        using Bench bench = ShakenFan(0.11f, bent: false, 60);
+        int id = UntilOneIsEasedHome(bench);
+        float off = bench.SwingOf(id), from = off;
+        Assert.True(off > 0.2f, $"it was only {off} px off");
+        for (int frame = 0; off > 0f; frame++)
+        {
+            Assert.True(frame < 60, $"it is still {off} px off after a second");
+            bench.Frame(Rest);
+            float next = bench.SwingOf(id);
+            Assert.InRange(off - next, 1e-4f, 0.8f);
+            off = next;
+        }
+        Assert.True(from < 5f, $"a link was eased home from {from} px off");
+    }
+
+    /// <summary>
+    /// A link swinging freely is never cut short: at any period, and damped
+    /// so heavily that it only creeps back, no more than half a pixel or so
+    /// is left to ease home.
+    /// </summary>
+    [Theory]
+    [InlineData(0.8f, 0.3f, 60)]
+    [InlineData(0.8f, 0.3f, 144)]
+    [InlineData(3f, 1.5f, 60)]
+    [InlineData(8f, 4f, 60)]
+    [InlineData(8f, 0.3f, 60)]
+    public void AFreeSwingIsNotCutShort(float period, float fade, int stepsPerSecond)
+    {
+        using var bench = new Bench { Swing = true, SwingStep = 1f / stepsPerSecond, StyleSlack = Slack };
+        bench.Style.LinkSwingPeriod = period;
+        bench.Style.LinkSwingFade = fade;
+        Scene(bench, Slack);
+        bench.MoveNode(2, new Vector2(-10, 80));
+        bench.MoveNode(3, new Vector2(20, -60));
+        bench.Frame(Rest);
+        Assert.True(bench.SwingOf(1) > 10f, $"it swings only {bench.SwingOf(1)} px");
+        float before = 0f;
+        for (int frame = 0; bench.AnySwinging(1, 2, 3, 4); frame++)
+        {
+            Assert.True(frame < 25 * period * stepsPerSecond, "the links never came to rest");
+            for (int id = 1; id <= 4; id++)
+            {
+                if (bench.Rope(id).Homing) before = MathF.Max(before, bench.SwingOf(id));
+            }
+            bench.Frame(Rest);
+        }
+        Assert.True(before < 0.6f, $"a free swing was eased home from {before} px");
+    }
+
+    /// <summary>Its node moved, a link being eased home swings again as any
+    /// other does.</summary>
+    [Fact]
+    public void ALinkBeingEasedHomeSwingsAgainWhenItsNodeMoves()
+    {
+        using Bench bench = ShakenFan(0.11f, bent: false, 60);
+        int id = UntilOneIsEasedHome(bench);
+        bench.MoveNode(2, new Vector2(0, 60));
+        bench.Frame(Rest);
+        LinkRope rope = bench.Rope(id);
+        Assert.False(rope.Homing);
+        int frames = 0, signs = 0, last = 0;
+        for (; bench.SwingOf(id) > 0f && frames < Long; frames++)
+        {
+            int sign = MathF.Sign(rope.Offsets[8].Y);
+            if (sign != 0 && sign != last) signs++;
+            if (sign != 0) last = sign;
+            bench.Frame(Rest);
+        }
+        Assert.True(signs >= 3, $"its middle crossed its curve {signs - 1} times in {frames} frames: it doesn't swing");
+        Assert.InRange(frames, 40, Long - 1);
+    }
+
+    /// <summary>Frames until a link is being eased home from where it is
+    /// folded: which.</summary>
+    private static int UntilOneIsEasedHome(Bench bench)
+    {
+        for (int frame = 0; frame < Long; frame++)
+        {
+            foreach (Cable cable in bench.Cables)
+            {
+                if (bench.Rope(cable.Id).Homing && bench.SwingOf(cable.Id) > 0.2f) return cable.Id;
+            }
+            bench.Frame(Rest);
+        }
+        throw new InvalidOperationException("no link was eased home");
+    }
+
+    private static Bench ShakenFan(float slack, bool bent, int stepsPerSecond, Vector2 away = default)
+    {
+        var bench = new Bench { Swing = true, SwingStep = 1f / stepsPerSecond };
+        bench.MoveNode(2, away);
+        bench.Pan(-away);
+        bench.Settle();
+        Vector2 pin = bench.ToGrid(bench.OutPin(2));
+        for (int x = -8; x <= 9; x++)
+        {
+            for (int y = -6; y <= 5; y++)
+            {
+                var end = new Vector2(x * 47 + 3, y * 53 + 5);
+                var cable = new Cable { Id = 1000 + bench.Cables.Count, Start = Out(2), LooseEnd = pin + end, Slack = slack };
+                if (bent) cable.Points.Add(pin + 0.4f * end + new Vector2(30, -20));
+                bench.Cables.Add(cable);
+            }
+        }
+        bench.Settle();
+        bench.ShakeNext = true;
+        bench.Frame(Rest);
+        Assert.True(bench.Cables.Count(c => bench.SwingOf(c.Id) > 1f) > 150, "the shake set too few links swinging to tell");
+        return bench;
+    }
+
+    /// <summary>The furthest any of a rope's points moved in its last
+    /// step.</summary>
+    private static float Fastest(LinkRope rope)
+    {
+        float fastest = 0f;
+        for (int k = 0; k < rope.Pieces * NodeEditor.RopePointsPerPiece; k++)
+            fastest = MathF.Max(fastest, Vector2.DistanceSquared(rope.Positions[k], rope.Previous[k]));
+        return MathF.Sqrt(fastest);
+    }
+
     /// <summary>A link at rest wakes at a small move of its node (2 px),
     /// swinging a little, and at a change of its slack, swinging as it drops
     /// to its new hang; either way it settles again.</summary>
